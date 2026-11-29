@@ -92,7 +92,7 @@ a "recovery time" that was really the window length) and the follow-ups still op
 | Config checks: rule file structure, dashboard JSON, compose file | Grafana rendering with real data |
 
 **Running live in a real product.** The game-day method (hypothesis, injection, observation, verdict, follow-ups) is
-how Juega App's reliability work is done and recorded: two game days covering container crashes, a memory runaway,
+how Fut In's reliability work is done and recorded: two game days covering container crashes, a memory runaway,
 spoofed client addresses and a login load burst, then damaged backups and broken live data. A finding became running
 infrastructure: the login-burst game day led to a CloudWatch alarm on low CPU credits, created by Terraform on the
 live instance. The experiments themselves ran on a development PC under Docker Desktop, not on the AWS server, and

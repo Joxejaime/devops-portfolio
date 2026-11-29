@@ -56,9 +56,9 @@ All three workflows run on GitHub and pass: 46 tests plus an image build and HIG
 recovery drills end to end on every change and keeps their postmortem drafts as build artifacts. The 05
 provider-outage drill is the one result produced locally, and its evidence is committed.
 
-**On AWS:** 08 runs in [Juega App](../README.md#4--applied-juega-app-private-product-deployed)'s AWS account, adjusted to one server: the restore-and-verify backups run as shell
+**On AWS:** 08 runs in [Fut In](../README.md#4--applied-fut-in-private-product-deployed)'s AWS account, adjusted to one server: the restore-and-verify backups run as shell
 scripts every night, upload to S3 and raise a CloudWatch alarm if no verified backup arrives for 26 hours, and a
-restore drill from the S3 copy has passed on the server. 05's Terraform (ECS Fargate, ALB, autoscaling) is planned for Juega App once it reaches 5,000 users.
+restore drill from the S3 copy has passed on the server. 05's Terraform (ECS Fargate, ALB, autoscaling) is planned for Fut In once it reaches 5,000 users.
 
 ## Not proven
 

@@ -63,8 +63,8 @@ rule unit tests. Two results were produced by running things locally rather than
 run in project 04 and the provider-outage drill in project 05, both recorded in their evidence files.
 
 **Applied on AWS:** 02's Terraform (VPC module, state and OIDC bootstrap, keyless deploy role) and 08's backup and
-restore practices run in [Juega App](../../README.md#4--applied-juega-app-private-product-deployed)'s AWS account, adjusted to what the product needs today. 05's and 06's Terraform is
-planned for Juega App once it reaches 5,000 users.
+restore practices run in [Fut In](../../README.md#4--applied-fut-in-private-product-deployed)'s AWS account, adjusted to what the product needs today. 05's and 06's Terraform is
+planned for Fut In once it reaches 5,000 users.
 
 **Still unproven anywhere:** an Argo CD sync on a real cluster,
 Grafana rendering the dashboard, the Docker Compose stacks, and `cosign verify` against the published image.
