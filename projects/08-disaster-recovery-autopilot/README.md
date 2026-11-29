@@ -52,7 +52,7 @@ Python 3.11+. The integration tests and drills also need PostgreSQL 14+ server a
 ```bash
 make install        # pyyaml, psycopg, pytest, ruff
 make test           # fast tests, no PostgreSQL needed
-make test-all       # 85 tests incl. real-PostgreSQL integration and all three drills (about 45 s)
+make test-all       # 92 tests incl. real-PostgreSQL integration and all three drills (about 45 s)
 make check          # validate every playbook
 make drills         # the three drills; drafts land in postmortems/drills/
 make replay         # a sample Alertmanager incident with no playbook: the escalation path
@@ -145,7 +145,7 @@ is what the RPO check reads.
 
 | Verified (run in the build environment) | Not verified |
 |---|---|
-| 85 tests pass: engine, playbooks, renderer, server, publisher, and real-PostgreSQL 16 tests of snapshot, restore, validation, restore-test and the service | **Terraform:** `infra/backup-bucket` has never had `fmt`, `validate` or TFLint run (no Terraform binary here); CI will, and has not yet |
+| 92 tests (91 pass and 1 is skipped in CI, which cannot bind IPv6 loopback): engine, playbooks, renderer, server, publisher, and real-PostgreSQL 16 tests of snapshot, restore, validation, restore-test and the service | **Terraform:** `infra/backup-bucket` had no `fmt`, `validate` or TFLint run in the build environment (no Terraform binary here); CI now runs all three on it (job "Backup bucket module") and passes |
 | All three drills run end to end against a real PostgreSQL server; their drafts are committed | **AWS:** nothing was applied or stored; the S3 store is tested only against a stand-in `aws` script that checks the commands drpilot issues, not against S3 |
 | Corrupt and poisoned snapshots are skipped; with none left the restore refuses and touches nothing | **`infra-reapply-dev` and `k8s-rollback-crashloop`** run only against stub `terraform`/`kubectl`: argument order, the path into 02/03, and that prod is not matched |
 | `drpilot serve` rejects unauthenticated webhooks and answers bad input with 400 (tests) | **Prometheus and Alertmanager:** CI syntax-checks the alert rules with `promtool check rules`; the Alertmanager snippet is checked structurally by merging it into 04's real file, and neither has run in a live Alertmanager |
@@ -155,7 +155,7 @@ is what the RPO check reads.
 to one server as shell scripts. The nightly job is installed on the live instance by cron (03:15 UTC): it backs up the database, restores each
 backup into a scratch database, checks it, and writes a manifest with a checksum and exact row counts; it refuses to
 back up live data that fails its integrity checks, and `restore.sh` runs a drill before replacing anything. It has run and been
-verified on the instance every night since 2026-11-14. CI also proves on every push that a damaged backup is refused and broken live data is not backed up. There are also runbooks per alarm, written RPO and RTO, and a
+verified on the instance every night from 2026-11-12 (03:15 UTC; 18 of 18 backups with a manifest through 2026-11-29; the first scheduled backup, on 2026-11-11, predates the manifest and is not counted). CI also proves on every push that a damaged backup is refused and broken live data is not backed up. There are also runbooks per alarm, written RPO and RTO, and a
 postmortem template. Done on the instance on 2026-11-11: a drill from the S3 copy (passed) and an alarm when no verified backup reaches S3 for 26 hours.
 `drpilot`'s logic runs there as those shell scripts rather than as the Python service, and no real incident has occurred, so there is still no postmortem written
 from one.

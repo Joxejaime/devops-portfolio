@@ -144,7 +144,7 @@ monitor, both in Terraform, email me before spend drifts.*
 
 `TypeScript` `Fastify` `PostgreSQL` `Expo` `Docker Compose` `Caddy` `Terraform` `AWS` `GitHub Actions` `SLOs`
 
-**Proven** (CI green on `dev` on 2026-11-29; `main` last passed on 2026-11-24 and is 10 commits behind `dev`): API
+**Proven** (CI green on `dev` on 2026-11-29; `main` last passed on 2026-11-24 and is behind `dev`): API
 lint, typecheck and 330 tests, mobile typecheck, lint and 208 tests, hadolint, gitleaks, the Trivy image gate, a production-stack smoke test, a database-encryption check,
 and backup drills that refuse a damaged backup and broken live data. The Terraform has been applied to my AWS
 account, the instance is up and serving, and the deploy job has run end to end: image build and SBOM, push to ECR, deploy over SSM through the
@@ -223,7 +223,7 @@ Nothing here is claimed unless it has been run. Each component README ends with 
 | [05](projects/05-ai-reliability-platform) AI reliability | 46 unit and end-to-end tests, image build and scan, Terraform checks; provider-outage drill | GitHub Actions, local |
 | [06](projects/06-self-service-platform) Developer platform | 32 tests, scaffold → validate → generated-tests round trip, Terraform checks | GitHub Actions |
 | [07](projects/07-sre-reliability-lab) SRE lab | Lint, SLO validation, 34 tests including live chaos experiments, promtool rule checks | GitHub Actions |
-| [08](projects/08-disaster-recovery-autopilot) DR autopilot | Lint, playbook validation, 85 pytest tests against a real PostgreSQL 16 server, three recovery drills with their postmortem drafts committed | GitHub Actions, local |
+| [08](projects/08-disaster-recovery-autopilot) DR autopilot | Lint, playbook validation, 92 pytest tests (91 pass and 1 is skipped on GitHub's runners, which cannot bind IPv6 loopback) against a real PostgreSQL 16 server, three recovery drills with their postmortem drafts committed | GitHub Actions, local |
 
 ### Running live in Fut In
 
@@ -241,7 +241,7 @@ versions are adapted copies in a private repository, and its deployed environmen
 | [05](projects/05-ai-reliability-platform) AI reliability | Nothing yet: its ECS Fargate, ALB and autoscaling Terraform is planned for Fut In once it reaches 5,000 users | Everything today |
 | [06](projects/06-self-service-platform) Developer platform | Nothing yet: its per-service environment module is planned for Fut In once it reaches 5,000 users | Everything today |
 | [07](projects/07-sre-reliability-lab) SRE lab | The game-day method (hypothesis, injection, observation, verdict, follow-ups). Two game days run: crashes, memory runaway, spoofed addresses, load, then damaged backups and broken live data. One finding is live: a CloudWatch low-CPU-credits alarm on the instance | The chaos runner and simulator code; both game days ran on a development PC, not on AWS |
-| [08](projects/08-disaster-recovery-autopilot) DR autopilot | The ideas, adjusted into shell scripts and **deployed on the instance** (verified every night since 2026-11-14): restore every backup into a scratch database, verify checksum and row counts, refuse suspect data, a restore drill before any real restore; CI proves the refusals on every push. A drill from the S3 copy has passed on the server, and an alarm fires if no verified backup reaches S3 for 26 hours. Also runbooks per alarm, RPO/RTO, a postmortem template | The `drpilot` service as written (its logic runs as the shell scripts instead); no real incident has happened, so no postmortem has been written from one |
+| [08](projects/08-disaster-recovery-autopilot) DR autopilot | The ideas, adjusted into shell scripts and **deployed on the instance** (a verified backup with a manifest every night at 03:15 UTC from 2026-11-12, 18 of 18 through 2026-11-29): restore every backup into a scratch database, verify checksum and row counts, refuse suspect data, a restore drill before any real restore; CI proves the refusals on every push. A drill from the S3 copy has passed on the server, and an alarm fires if no verified backup reaches S3 for 26 hours. Also runbooks per alarm, RPO/RTO, a postmortem template | The `drpilot` service as written (its logic runs as the shell scripts instead); no real incident has happened, so no postmortem has been written from one |
 
 Live status of all eight pipelines:
 
@@ -258,20 +258,21 @@ Live status of all eight pipelines:
 
 | Pipeline | Runs | Passed | Typical duration |
 |---|---|---|---|
-| 01 Secure CI/CD | 10 | 9 | 2m 00s |
-| 02 AWS platform (Terraform) | 14 | 14 | 38s |
-| 03 Kubernetes GitOps | 7 | 7 | 24s |
-| 04 Observability | 5 | 5 | 14s |
-| 05 AI reliability | 10 | 10 | 1m 14s |
-| 06 Developer platform | 9 | 9 | 23s |
-| 07 SRE lab | 7 | 7 | 44s |
-| 08 DR autopilot | 12 | 12 | 1m 15s |
+| 01 Secure CI/CD | 12 | 11 | 2m 05s |
+| 02 AWS platform (Terraform) | 18 | 17 | 37s |
+| 03 Kubernetes GitOps | 8 | 8 | 23s |
+| 04 Observability | 7 | 7 | 14s |
+| 05 AI reliability | 15 | 15 | 1m 15s |
+| 06 Developer platform | 13 | 13 | 22s |
+| 07 SRE lab | 10 | 10 | 44s |
+| 08 DR autopilot | 16 | 16 | 1m 15s |
 
-Measured on 2026-11-23 from the GitHub Actions API: completed (passed or failed) runs on `main`, duration from run
+Measured on 2026-11-28 from the GitHub Actions API: completed (passed or failed) runs on `main`, duration from run
 start to last update, typical = median of the passing runs. Cancelled runs are not counted. Pipelines only run when
-their own folder changes. Seventy-four runs, seventy-three passed, and the one failure is pipeline 01's first run on
-2026-10-26, the Trivy gate catching fixable HIGH findings (described in project 1). The latest run of every pipeline
-passes.
+their own folder changes. Ninety-nine runs, ninety-seven passed. The two failures: pipeline 01's first run on
+2026-10-26, the Trivy gate catching fixable HIGH findings (described in project 1), and pipeline 02 on 2026-11-23, when
+its TFLint step could not download its plugin because GitHub rate-limited the anonymous request (that step now
+authenticates). The latest run of every pipeline passes.
 
 **Terraform on AWS:** applied and running in Fut In's AWS account, adjusted to what the product needs today
 ([section 4](#4--applied-fut-in-private-product-deployed)). From 02: the VPC module (with NAT and flow logs made
@@ -322,10 +323,10 @@ GitHub only runs workflows from the repository root, so each pipeline lives in
 
 | Branch | Role |
 |---|---|
-| `main` | Always releasable. Only changes that already passed on `staging` are promoted here. Images are published and signed from `main` only. |
-| `staging` | Where changes land first. Tests, linting, security scans and integration checks run on every push and pull request. Dependabot opens its update PRs against it. |
+| `main` | The only long-lived branch, and always releasable. Images are published and signed from `main` only. |
+| work branches | Short-lived, one per change. Tests, linting, security scans and integration checks run on every push and pull request, and Dependabot opens its update PRs against `main`. |
 
-Flow: work branch → pull request into `staging` → checks pass → merge → pull request `staging` → `main`.
+Flow: work branch → pull request into `main` → checks pass → squash merge. There is no `staging` branch here.
 In this repository the Terraform apply stays a manual, reviewer-gated workflow run, because nothing here is meant to
 stay running. Automated deployment to AWS runs in [Fut In](#4--applied-fut-in-private-product-deployed), where
 every push to `dev` is built, scanned and deployed over OIDC and SSM after all checks pass.
@@ -338,14 +339,12 @@ Run every offline check for all projects:
 
 ## Diagrams
 
-Written in Mermaid so GitHub renders them inline, with a plain-SVG export beside each source. Colour means
-role (client, service, protection, observability, alert, success, cloud) and each diagram carries a legend.
-To change one, edit its `.mmd` file and run:
-
-```bash
-python3 scripts/build_schematics.py     # needs mermaid-cli (mmdc)
-```
+Plain SVG files, so GitHub renders them inline with no extra tooling. Colour means role (client, service,
+protection, observability, alert, success, cloud), and each diagram carries a legend and a short "in plain words"
+explanation. The current SVGs were drawn separately from the Mermaid sources: the `.mmd` files beside them are the
+older outline of each diagram, and `scripts/build_schematics.py` would replace the SVGs with the older Mermaid look,
+so do not run it unless that is what you want.
 
 ## License
 
-MIT, see each component's `LICENSE`.
+MIT, see [`LICENSE`](LICENSE) at the root and each component's `LICENSE`.
