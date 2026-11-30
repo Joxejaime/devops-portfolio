@@ -89,7 +89,10 @@ jobs:
   argocd-sync:
     name: Argo CD sync on a kind cluster
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: read # pulling the image the overlay names, once the overlay pins a published digest
     env:
       ARGOCD_VERSION: v2.14.2 # pinned: the install manifest is fetched by tag
     steps:
@@ -103,6 +106,28 @@ jobs:
           # that its bundled schema does not know, so the application never left "Unknown".
           kind create cluster --name gitops --image kindest/node:v1.31.4 --wait 180s
           kubectl version
+      - name: Put the image the dev overlay names into the cluster
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image=$(kubectl kustomize "${K8S_DIR}/k8s/overlays/dev" | awk '/image:/ {print $2; exit}')
+          echo "overlay image: $image"
+          if [[ "$image" == *@sha256:* ]]; then
+            # The overlay pins a published, signed digest: use exactly that image.
+            echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+            docker pull "$image"
+          else
+            # Placeholder tag: build the real application image from project 01 under that name.
+            docker build --build-arg APP_VERSION=ci -t "$image" projects/01-secure-cicd-pipeline
+          fi
+          kind load docker-image "$image" --name gitops
+      - name: Install metrics-server (so the HPA can read CPU)
+        run: |
+          kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.7.2/components.yaml
+          # kind's kubelets use self-signed certificates.
+          kubectl -n kube-system patch deployment metrics-server --type=json \
+            -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+          kubectl -n kube-system rollout status deployment/metrics-server --timeout=180s
       - name: Install Argo CD ${{ env.ARGOCD_VERSION }}
         run: |
           kubectl create namespace argocd
@@ -152,6 +177,26 @@ jobs:
           done
           echo "Argo CD did not recreate the deleted NetworkPolicy"
           exit 1
+      - name: Pods become Ready and every workload resource turns Healthy
+        run: |
+          kubectl -n release-tracker-dev rollout status deployment/release-tracker --timeout=240s
+          for i in $(seq 1 36); do
+            # The Ingress stays "Progressing" forever on this cluster: Argo CD waits for a load balancer address
+            # and there is no ingress controller. Everything else must be Healthy (or have no health state).
+            bad=$(kubectl -n argocd get application release-tracker-dev -o json \
+              | jq -r '.status.resources[] | select(.kind != "Ingress") | select(.health.status != null and .health.status != "Healthy") | "\(.kind)/\(.name)=\(.health.status)"')
+            cpu=$(kubectl -n release-tracker-dev get hpa release-tracker -o jsonpath='{.status.currentMetrics[0].resource.current.averageUtilization}' 2>/dev/null || true)
+            echo "attempt $i: not-healthy=[${bad:-none}] hpa_cpu=${cpu:-none}"
+            if [ -z "$bad" ] && [ -n "$cpu" ]; then
+              kubectl -n argocd get application release-tracker-dev -o json \
+                | jq -r '.status.resources[] | select(.kind == "Ingress") | "Ingress/\(.name) health: \(.health.status) (expected: no controller)"'
+              exit 0
+            fi
+            sleep 5
+          done
+          kubectl -n argocd describe application release-tracker-dev || true
+          kubectl -n release-tracker-dev describe hpa release-tracker || true
+          exit 1
       - name: Record the result
         if: always()
         run: |
@@ -164,8 +209,40 @@ jobs:
             kubectl -n release-tracker-dev get all,networkpolicy,pdb,ingress 2>&1 || true
             echo '```'
             echo
-            echo "Pods are not expected to be Ready here: the dev overlay still names a placeholder image tag, and this cluster has no ingress controller or metrics server."
+            echo "The pod runs the real application image and the HPA reads CPU from metrics-server. This cluster has no ingress controller, so the Ingress object exists but receives no traffic."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  verify-published-image:
+    name: Verify the signature of the published image (cosign)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read   # find the latest successful publish run
+      packages: read  # cosign reads the signature from GHCR
+    steps:
+      - uses: sigstore/cosign-installer@7e8b541eb2e61bf99390e1afd4be13a184e9ebc5 # v3.10.1
+      - name: Verify the newest image published by workflow 01 on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/01-secure-cicd.yml/runs?branch=main&status=success&event=push&per_page=1" \
+            --jq '.workflow_runs[0].head_sha')
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "no successful publish run found"; exit 1; }
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/release-tracker"
+          echo "$GH_TOKEN" | cosign login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          result=$(cosign verify "${image}:sha-${sha}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/01-secure-cicd.yml@refs/heads/main")
+          digest=$(jq -r '.[0].critical.image."docker-manifest-digest"' <<<"$result")
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "could not read a digest from the verified signature"; exit 1; }
+          {
+            echo "### cosign verify"
+            echo
+            echo "- image: \`${image}:sha-${sha}\`"
+            echo "- digest: \`${digest}\`"
+            echo "- signed keyless by \`01-secure-cicd.yml@refs/heads/main\` through GitHub's OIDC issuer"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
   promote:
     name: Open promotion PR
