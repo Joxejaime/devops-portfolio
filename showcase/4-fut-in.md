@@ -50,6 +50,10 @@ users are published yet.
 Run on the real development server and written up in the private repository's game-day report. Commands ran through
 Systems Manager Run Command.
 
+![Requests per minute during the load test, then the failed probes, the app-down alarm and the recovery during the outage drill](evidence/drill-2026-11-30.png)
+
+<sub>Drawn from the CloudWatch data points and the alarm's state history by [`drill_chart.py`](evidence/drill_chart.py); it is a chart, not a console screenshot. The load test ran first (21:14 to 21:16 UTC), then the outage.</sub>
+
 **Outage.** I stopped the API on purpose. The probe runs every 5 minutes and the alarm needs two failures in a row, so the
 design is a page within 5 to 10 minutes. It held:
 

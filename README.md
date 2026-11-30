@@ -284,8 +284,8 @@ Run every offline check for all projects:
 Plain SVG files, so GitHub renders them inline with no extra tooling. Colour means role (client, service,
 protection, observability, alert, success, cloud), and each diagram carries a legend and a short "in plain words"
 explanation. The current SVGs were drawn separately from the Mermaid sources: the `.mmd` files beside them are the
-older outline of each diagram, and `scripts/build_schematics.py` would replace the SVGs with the older Mermaid look,
-so do not run it unless that is what you want.
+older outline of each diagram. `scripts/build_schematics.py` would replace the SVGs with the older Mermaid look, so it
+refuses to run unless you pass `--overwrite-svgs`.
 
 ## License
 

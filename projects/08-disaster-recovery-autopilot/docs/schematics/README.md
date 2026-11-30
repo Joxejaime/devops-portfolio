@@ -1,7 +1,7 @@
 # Schematics: 08-disaster-recovery-autopilot
 
 Diagrams are Mermaid, so GitHub renders them inline below. Each also has a rendered `.svg` next to its
-`.mmd` source. Edit the `.mmd` file, then run `python3 scripts/build_schematics.py` from the repository root.
+`.mmd` source. The current `.svg` files were redrawn by hand and are the ones to keep; `python3 scripts/build_schematics.py --overwrite-svgs` would replace them with the Mermaid look.
 
 ## System architecture
 
