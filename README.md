@@ -32,7 +32,7 @@ store purchase. The full list is [further down](#what-is-proven-and-what-is-not)
 
 ## What is proven, and what is not
 
-Nothing here is claimed unless it has been run. Each component README ends with its own **Verification status** table.
+Nothing here is claimed unless it has been run. Each component README has its own table of what has and has not been verified.
 
 - **[01](projects/01-secure-cicd-pipeline) Secure CI/CD.** Trivy gate caught four fixable HIGH CVEs on its first run; image published by digest with a keyless cosign signature and provenance. *Ran on:* GitHub Actions; gate structure reused in Fut In.
 - **[02](projects/02-aws-terraform-platform) AWS platform.** Keyless OIDC deploy and plan/apply pipeline applied to a real AWS account (adapted, in Fut In); 7 `terraform test` runs. *Ran on:* GitHub Actions; real AWS. *Not yet proven:* The ECS Fargate and multi-AZ layout has never been applied.
@@ -107,7 +107,7 @@ architecture, the decisions and the evidence are public.
 | Cost | About $0.46 a day, covered by AWS credits |
 | Outage drill, 2026-11-30 | Alarm fired after 8 min 6 s; site back about 5 s after the API was restarted |
 | Load test, 2026-11-30 | About 113,000 requests, 0 errors, p99 25 ms (cheap read routes only) |
-| Tests | 330 API and 208 mobile, CI green on `dev` on 2026-11-29 |
+| Tests | 330 API and 208 mobile, CI green on `dev` on 2026-11-30 |
 
 **Not yet proven:** request-level numbers from real users, an alert for a real outage, a deploy from `main`, and the
 app on real devices.

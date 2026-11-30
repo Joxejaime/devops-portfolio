@@ -20,7 +20,7 @@ The four projects live in this repository under `projects/01-...` to `projects/0
 | 04 | `make up`, follow [`projects/04-observability-slo/docs/game-day.md`](../../04-observability-slo/docs/game-day.md) | Dashboard during the outage, alert in the sink log, a *real* filled-in postmortem |
 
 Put real numbers (time to detect, time to recover, pipeline duration) in the READMEs only after you
-measure them. Then update each "Verification status" table.
+measure them. Then update each component's table of what has and has not been verified.
 
 ## 3. Resume bullets (edit to match what you really did and measured)
 Use these as templates; fill the brackets with your own results or delete the clause.

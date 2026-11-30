@@ -54,7 +54,7 @@ more recent and more carefully verified; 05 and 07 go further into resilience pa
 
 ## Be precise about what is proven
 
-Each project README ends with a **Verification status** table separating what was actually run from what was not.
+Each project README has a table separating what was actually run from what was not.
 
 The CI workflows for all eight components run on GitHub and their latest runs pass. Between them they cover lint and tests for every project, the
 image build with a Trivy gate and an SBOM, GHCR publish with a keyless cosign signature and provenance,
