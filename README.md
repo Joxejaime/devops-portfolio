@@ -34,16 +34,14 @@ store purchase. The full list is [further down](#what-is-proven-and-what-is-not)
 
 Nothing here is claimed unless it has been run. Each component README ends with its own **Verification status** table.
 
-| Component | Strongest result | Ran on | Not yet proven |
-|---|---|---|---|
-| [01](projects/01-secure-cicd-pipeline) Secure CI/CD | Trivy gate caught four fixable HIGH CVEs on its first run; image published by digest with a keyless cosign signature and provenance | GitHub Actions; gate structure reused in Fut In | |
-| [02](projects/02-aws-terraform-platform) AWS platform | Keyless OIDC deploy and plan/apply pipeline applied to a real AWS account (adapted, in Fut In); 7 `terraform test` runs | GitHub Actions; real AWS | The ECS Fargate and multi-AZ layout has never been applied |
-| [03](projects/03-k8s-gitops) Kubernetes GitOps | Argo CD sync and self-heal with the published image on a throwaway kind cluster; `cosign verify` of the published image | GitHub Actions | A persistent cluster; the `promote` job end to end (its last step is blocked by a repository setting) |
-| [04](projects/04-observability-slo) Observability | A real injected fault fires the burn-rate alert in 180 s and it reaches the pager route; 8 rule scenarios; the SLO method runs on Fut In | GitHub Actions; Fut In (CloudWatch) | No alarm has fired on real traffic; metrics and alerts only, no logs or tracing |
-| [05](projects/05-ai-reliability-platform) AI reliability | With the primary provider failing 100% of calls, 100% of requests were still answered through the fallback and the circuit closed by itself | GitHub Actions | Providers are mocks; its Terraform has not been applied |
-| [06](projects/06-self-service-platform) Developer platform | Scaffold, validate and generated-tests round trip; every policy rule has a mutation test | GitHub Actions | Its Terraform has not been applied |
-| [07](projects/07-sre-reliability-lab) SRE lab | One SLO file drives the rules; 34 tests including live chaos experiments; the game-day method is used on Fut In | GitHub Actions; method on Fut In | The chaos runner has not run against AWS |
-| [08](projects/08-disaster-recovery-autopilot) DR autopilot | 92 tests against a real PostgreSQL; three recovery drills with committed postmortem drafts; its backup ideas run on Fut In as shell scripts | GitHub Actions; Fut In | The `drpilot` service itself is not deployed; no real incident, so no real postmortem |
+- **[01](projects/01-secure-cicd-pipeline) Secure CI/CD.** Trivy gate caught four fixable HIGH CVEs on its first run; image published by digest with a keyless cosign signature and provenance. *Ran on:* GitHub Actions; gate structure reused in Fut In.
+- **[02](projects/02-aws-terraform-platform) AWS platform.** Keyless OIDC deploy and plan/apply pipeline applied to a real AWS account (adapted, in Fut In); 7 `terraform test` runs. *Ran on:* GitHub Actions; real AWS. *Not yet proven:* The ECS Fargate and multi-AZ layout has never been applied.
+- **[03](projects/03-k8s-gitops) Kubernetes GitOps.** Argo CD sync and self-heal with the published image on a throwaway kind cluster; `cosign verify` of the published image. *Ran on:* GitHub Actions. *Not yet proven:* A persistent cluster; the `promote` job end to end (its last step is blocked by a repository setting).
+- **[04](projects/04-observability-slo) Observability.** A real injected fault fires the burn-rate alert in 180 s and it reaches the pager route; 8 rule scenarios; the SLO method runs on Fut In. *Ran on:* GitHub Actions; Fut In (CloudWatch). *Not yet proven:* No alarm has fired on real traffic; metrics and alerts only, no logs or tracing.
+- **[05](projects/05-ai-reliability-platform) AI reliability.** With the primary provider failing 100% of calls, 100% of requests were still answered through the fallback and the circuit closed by itself. *Ran on:* GitHub Actions. *Not yet proven:* Providers are mocks; its Terraform has not been applied.
+- **[06](projects/06-self-service-platform) Developer platform.** Scaffold, validate and generated-tests round trip; every policy rule has a mutation test. *Ran on:* GitHub Actions. *Not yet proven:* Its Terraform has not been applied.
+- **[07](projects/07-sre-reliability-lab) SRE lab.** One SLO file drives the rules; 34 tests including live chaos experiments; the game-day method is used on Fut In. *Ran on:* GitHub Actions; method on Fut In. *Not yet proven:* The chaos runner has not run against AWS.
+- **[08](projects/08-disaster-recovery-autopilot) DR autopilot.** 92 tests against a real PostgreSQL; three recovery drills with committed postmortem drafts; its backup ideas run on Fut In as shell scripts. *Ran on:* GitHub Actions; Fut In. *Not yet proven:* The `drpilot` service itself is not deployed; no real incident, so no real postmortem.
 
 Fuller tables (the checks that ran, what Fut In reuses, CI run counts) are in [Evidence in detail](#evidence-in-detail).
 
