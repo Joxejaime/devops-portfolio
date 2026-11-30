@@ -50,7 +50,7 @@ Full walkthrough: [`docs/game-day.md`](docs/game-day.md).
 | `docker compose config` | Run: pass (also in GitHub Actions) |
 | GitHub Actions on the pull request: generated files up to date, `promtool` config/rules checks, rule unit tests, `amtool`, compose validation | **Run on GitHub: pass.** |
 | **End-to-end:** real Prometheus and Alertmanager binaries scraping the real app with injected 500s, alert fired and delivered to a webhook | Run once in the build environment, see `docs/evidence/e2e-run.md` |
-| The Docker Compose stack itself and the Grafana dashboard rendering | **Not run.** No Docker daemon in the build environment. The first `make up` is the real test; the dashboard JSON has never been rendered by Grafana. |
+| The Docker Compose stack, the Grafana dashboard and a live burn-rate alert (CI job "Compose stack, Grafana dashboard and a live alert", `scripts/stack_drill.py`) | **Run on GitHub: pass.** CI builds the stack, checks Prometheus scrapes the app, checks Grafana provisioned the dashboard and that all 7 panels' queries run through Grafana (the panels that should have data do), confirms nothing fires while healthy, then switches the load generator to 50% errors. `AvailabilityFastBurn` fired in Prometheus 180 s later, reached the Alertmanager pager route in the webhook sink after 190 s, and showed on the dashboard's "Firing alerts" panel. |
 | Running live in a real product (Fut In, private repository) | **Method only, running.** Two written SLOs, an error-budget policy and a route-labelled `/metrics` endpoint, checked in CI at the edge. The PromQL there has not been run against a live Prometheus, and no alert burns on it yet. |
 
 ## Next improvements
