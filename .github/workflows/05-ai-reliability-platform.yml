@@ -147,3 +147,29 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           provenance: true
           sbom: true
+
+  stack:
+    name: Compose stack, dashboard and a provider-outage drill
+    runs-on: ubuntu-latest
+    needs: [test]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Start the stack
+        working-directory: projects/05-ai-reliability-platform
+        run: |
+          docker compose up -d --build
+          docker compose ps
+      - name: Drill - dashboard renders, the primary outage opens the circuit and fires the alert, recovery closes it
+        working-directory: projects/05-ai-reliability-platform
+        run: python3 -I scripts/stack_drill.py
+      - name: Container logs on failure
+        if: failure()
+        working-directory: projects/05-ai-reliability-platform
+        run: docker compose logs --no-color --tail=120
+      - name: Tear down
+        if: always()
+        working-directory: projects/05-ai-reliability-platform
+        run: docker compose down -v
