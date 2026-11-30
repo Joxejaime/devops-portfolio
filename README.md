@@ -282,7 +282,7 @@ From 08: the restore-and-verify backups, the S3 copy and its alarm, and the rest
 scripts. 05's and 06's Terraform is next, planned for Fut In once it reaches 5,000 users.
 
 **Not proven anywhere yet in these eight components:** an Argo CD
-sync on a real cluster, Grafana rendering the dashboard, the Docker Compose stacks, and `cosign verify` against the
+sync on a persistent cluster (a sync and self-heal on a throwaway kind cluster now run in CI), Grafana rendering the dashboard, the Docker Compose stacks, and `cosign verify` against the
 published image. Signing is proven (the `publish` job of 01 passes on `main`); verification is wired into 03's
 `promote` job, which only runs when started by hand and has never been run.
 [`projects/00-start-here/docs/PORTFOLIO-GUIDE.md`](projects/00-start-here/docs/PORTFOLIO-GUIDE.md) is the plan
