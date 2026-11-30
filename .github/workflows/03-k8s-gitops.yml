@@ -177,14 +177,21 @@ jobs:
           done
           echo "Argo CD did not recreate the deleted NetworkPolicy"
           exit 1
-      - name: Pods become Ready and the application turns Healthy
+      - name: Pods become Ready and every workload resource turns Healthy
         run: |
           kubectl -n release-tracker-dev rollout status deployment/release-tracker --timeout=240s
           for i in $(seq 1 36); do
-            health=$(kubectl -n argocd get application release-tracker-dev -o jsonpath='{.status.health.status}')
+            # The Ingress stays "Progressing" forever on this cluster: Argo CD waits for a load balancer address
+            # and there is no ingress controller. Everything else must be Healthy (or have no health state).
+            bad=$(kubectl -n argocd get application release-tracker-dev -o json \
+              | jq -r '.status.resources[] | select(.kind != "Ingress") | select(.health.status != null and .health.status != "Healthy") | "\(.kind)/\(.name)=\(.health.status)"')
             cpu=$(kubectl -n release-tracker-dev get hpa release-tracker -o jsonpath='{.status.currentMetrics[0].resource.current.averageUtilization}' 2>/dev/null || true)
-            echo "attempt $i: health=${health:-unknown} hpa_cpu=${cpu:-none}"
-            if [ "$health" = "Healthy" ] && [ -n "$cpu" ]; then exit 0; fi
+            echo "attempt $i: not-healthy=[${bad:-none}] hpa_cpu=${cpu:-none}"
+            if [ -z "$bad" ] && [ -n "$cpu" ]; then
+              kubectl -n argocd get application release-tracker-dev -o json \
+                | jq -r '.status.resources[] | select(.kind == "Ingress") | "Ingress/\(.name) health: \(.health.status) (expected: no controller)"'
+              exit 0
+            fi
             sleep 5
           done
           kubectl -n argocd describe application release-tracker-dev || true
