@@ -86,6 +86,87 @@ jobs:
       - run: python -m pip install pyyaml==6.0.3
       - run: python -m unittest "${K8S_DIR}/scripts/test_policy_check.py" -v
 
+  argocd-sync:
+    name: Argo CD sync on a kind cluster
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ARGOCD_VERSION: v2.14.2 # pinned: the install manifest is fetched by tag
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Create a throwaway cluster (kind is preinstalled on the runner image)
+        run: |
+          # Kubernetes 1.31, the version the manifests are validated against. The runner's default kind node is
+          # newer, and Argo CD ${ARGOCD_VERSION} cannot diff a Deployment whose status has fields (terminatingReplicas)
+          # that its bundled schema does not know, so the application never left "Unknown".
+          kind create cluster --name gitops --image kindest/node:v1.31.4 --wait 180s
+          kubectl version
+      - name: Install Argo CD ${{ env.ARGOCD_VERSION }}
+        run: |
+          kubectl create namespace argocd
+          # Server-side apply: the Argo CD CRDs are too large for client-side apply annotations.
+          kubectl apply --server-side --force-conflicts -n argocd \
+            -f "https://raw.githubusercontent.com/argoproj/argo-cd/${ARGOCD_VERSION}/manifests/install.yaml"
+          kubectl -n argocd rollout status statefulset/argocd-application-controller --timeout=300s
+          kubectl -n argocd rollout status deployment/argocd-repo-server --timeout=300s
+          kubectl -n argocd rollout status deployment/argocd-server --timeout=300s
+      - name: Register the project and the dev application, pointed at the commit under test
+        env:
+          REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          cd "${K8S_DIR}/argocd"
+          kubectl apply -f project.yaml
+          # The committed manifest follows `main`; for this check it follows the exact commit being tested.
+          sed "s|targetRevision: main|targetRevision: ${REVISION}|" application-dev.yaml | kubectl apply -f -
+      - name: Wait for the application to be Synced
+        run: |
+          for i in $(seq 1 60); do
+            sync=$(kubectl -n argocd get application release-tracker-dev -o jsonpath='{.status.sync.status}' 2>/dev/null || true)
+            echo "attempt $i: sync=${sync:-unknown}"
+            [ "$sync" = "Synced" ] && exit 0
+            sleep 5
+          done
+          kubectl -n argocd describe application release-tracker-dev || true
+          kubectl -n argocd logs statefulset/argocd-application-controller --tail=80 || true
+          exit 1
+      - name: Check what Argo CD created
+        run: |
+          kubectl -n release-tracker-dev get deployment,service,hpa,pdb,networkpolicy,ingress,serviceaccount
+          for kind in deployment/release-tracker service/release-tracker hpa/release-tracker \
+                      pdb/release-tracker networkpolicy/default-deny-all networkpolicy/allow-ingress-and-metrics; do
+            kubectl -n release-tracker-dev get "$kind" > /dev/null
+          done
+      - name: Self-heal, delete a resource and watch Argo CD recreate it
+        run: |
+          before=$(kubectl -n release-tracker-dev get networkpolicy default-deny-all -o jsonpath='{.metadata.uid}')
+          kubectl -n release-tracker-dev delete networkpolicy default-deny-all
+          for i in $(seq 1 36); do
+            after=$(kubectl -n release-tracker-dev get networkpolicy default-deny-all -o jsonpath='{.metadata.uid}' 2>/dev/null || true)
+            if [ -n "$after" ] && [ "$after" != "$before" ]; then
+              echo "recreated: uid $before -> $after"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Argo CD did not recreate the deleted NetworkPolicy"
+          exit 1
+      - name: Record the result
+        if: always()
+        run: |
+          {
+            echo "### Argo CD ${ARGOCD_VERSION} on kind"
+            echo
+            echo '```'
+            kubectl -n argocd get applications.argoproj.io -o wide || true
+            echo
+            kubectl -n release-tracker-dev get all,networkpolicy,pdb,ingress 2>&1 || true
+            echo '```'
+            echo
+            echo "Pods are not expected to be Ready here: the dev overlay still names a placeholder image tag, and this cluster has no ingress controller or metrics server."
+          } >> "$GITHUB_STEP_SUMMARY"
+
   promote:
     name: Open promotion PR
     if: github.event_name == 'workflow_dispatch'

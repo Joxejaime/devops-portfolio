@@ -66,7 +66,7 @@ run in project 04 and the provider-outage drill in project 05, both recorded in 
 restore practices run in [Fut In](../../README.md#4--applied-fut-in-private-product-deployed)'s AWS account, adjusted to what the product needs today. 05's and 06's Terraform is
 planned for Fut In once it reaches 5,000 users.
 
-**Still unproven anywhere:** an Argo CD sync on a real cluster,
+**Still unproven anywhere:** an Argo CD sync on a persistent cluster (CI now syncs the dev application on a throwaway kind cluster),
 Grafana rendering the dashboard, the Docker Compose stacks, and `cosign verify` against the published image.
 Anything marked "Not run" in a project table has not been executed.
 

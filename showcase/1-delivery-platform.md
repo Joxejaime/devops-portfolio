@@ -44,7 +44,7 @@ All four workflows run on GitHub and pass.
 
 ## Not proven
 
-There has been no Argo CD sync on a real cluster;
+Argo CD has synced the dev application only on a throwaway kind cluster in CI, never on a persistent cluster;
 Grafana has never rendered the dashboard; and `cosign verify` has not been run against the published image (signing itself is proven; the verify step lives in
 03's manual `promote` job, which has never run).
 [The portfolio guide](../projects/00-start-here/docs/PORTFOLIO-GUIDE.md) is the plan for converting each of

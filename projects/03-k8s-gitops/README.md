@@ -58,7 +58,11 @@ Image names and repository URLs already point at `Joxejaime/devops-portfolio`; c
 | 15 policy tests, including rejection cases | Run: pass |
 | GitHub Actions on the pull request: `kustomize build`, strict kubeconform schema validation (core resources and Argo CD CRDs), policy checks for dev and prod, policy-checker tests | **Run on GitHub: pass.** |
 | Automated image-tag promotion PR (`promote` job) | **Not run yet.** It only runs on `main` after project 01 publishes an image. |
-| Applied to a real cluster / Argo CD sync | **No.** Try it on kind or minikube and record what you see. |
+| Argo CD sync on a throwaway kind cluster (CI job "Argo CD sync on a kind cluster") | **Run on GitHub: pass.** CI installs Argo CD v2.14.2 on Kubernetes 1.31, registers the `release-tracker` project and the dev application at the commit under test, waits for `Synced`, checks that all 9 resources exist, then deletes the default-deny NetworkPolicy and requires Argo CD to recreate it (self-heal). The result is written to the job summary. |
+| Not run | The prod application (manual sync), pods reaching Ready (the overlays still name a placeholder image tag), an ingress controller or metrics server, and a persistent cluster that people can reach. |
+
+## What the cluster run caught
+The first CI run never left `Unknown`: Argo CD compared the Deployment and failed with `.status.terminatingReplicas: field not declared in schema`. The runner's default kind node reports status fields that Argo CD 2.14's bundled schema does not know. The sync itself had worked ("successfully synced (all tasks run)"), but the comparison could not finish. The fix was pinning the cluster to Kubernetes 1.31, the version the manifests are already validated against, and the comment in the workflow says why.
 
 ## Next improvements
 Sealed Secrets or External Secrets for config; Argo CD ApplicationSet to generate environments; Argo
