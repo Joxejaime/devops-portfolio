@@ -45,6 +45,6 @@ All four workflows run on GitHub and pass.
 ## Not proven
 
 Argo CD has synced the dev application only on a throwaway kind cluster in CI, never on a persistent cluster;
-the Grafana dashboard and a real burn-rate alert are checked on a Compose stack in CI, but not on Fut In; and 03's manual `promote` job has never run (signing and `cosign verify` of the published image both pass in CI).
+the Grafana dashboard and a real burn-rate alert are checked on a Compose stack in CI, but not on Fut In; and 03's manual `promote` job has run once (it verified the signature and pinned the image digest, but its last step, opening the pull request, was blocked by a repository setting, so that PR was opened by hand and merged after CI passed with the digest).
 [The portfolio guide](../projects/00-start-here/docs/PORTFOLIO-GUIDE.md) is the plan for converting each of
 those into evidence.

@@ -31,8 +31,8 @@ scripts/policy_check.py  executable guardrails; scripts/test_policy_check.py pro
   may reach port 8080.
 - **Transport and provenance:** the Ingress terminates TLS and redirects HTTP (the policy checker fails a host with
   no `spec.tls` entry). The promote workflow runs `cosign verify` against the publish workflow's identity before it
-  opens a pull request, and records the image **digest** in the overlay, not just the tag. Not yet run end to end:
-  it needs a published, signed image and a cluster with a TLS secret or cert-manager.
+  opens a pull request, and records the image **digest** in the overlay, not just the tag. Run once on `main`
+  (see the table below); a cluster with a TLS secret or cert-manager is still not exercised.
 - **GitOps controls:** AppProject limits repos, namespaces and cluster-scoped kinds; dev auto-syncs and
   self-heals; prod requires an explicit sync after a reviewed merge; HPA-owned replicas are ignored in diffs.
 - **Policy as code with tests:** `policy_check.py` enforces the rules above on the *rendered* manifests,
@@ -57,7 +57,7 @@ Image names and repository URLs already point at `Joxejaime/devops-portfolio`; c
 | Policy checks on both rendered overlays | Run: pass |
 | 15 policy tests, including rejection cases | Run: pass |
 | GitHub Actions on the pull request: `kustomize build`, strict kubeconform schema validation (core resources and Argo CD CRDs), policy checks for dev and prod, policy-checker tests | **Run on GitHub: pass.** |
-| Automated image-tag promotion PR (`promote` job) | **Not run yet.** It only runs on `main` after project 01 publishes an image. |
+| Automated image-tag promotion PR (`promote` job) | **Run once on `main`** ([run](https://github.com/Joxejaime/devops-portfolio/actions/runs/46509434165), manual dispatch for `dev`). It verified the published image's signature, resolved its digest (`sha256:b23962e2…`) and committed the overlay change to a branch. The run ended red at its last step: opening the pull request needs the repository setting "Allow GitHub Actions to create and approve pull requests", which is off, so I opened [#106](https://github.com/Joxejaime/devops-portfolio/pull/106) by hand. Its CI caught a real bug on the way: with the digest in the overlay the pod never became Ready, because `kind load` stores an image without its registry digest name; the job now pulls the digest on the node itself. #106 merged green. |
 | Argo CD sync on a throwaway kind cluster (CI job "Argo CD sync on a kind cluster") | **Run on GitHub: pass.** CI installs Argo CD v2.14.2 on Kubernetes 1.31, registers the `release-tracker` project and the dev application at the commit under test, waits for `Synced`, checks that all 9 resources exist, then deletes the default-deny NetworkPolicy and requires Argo CD to recreate it (self-heal). The result is written to the job summary. |
 | Pods and metrics in that cluster | **Run on GitHub: pass.** The job builds the real application image from project 01 under the overlay's tag (or pulls the pinned digest once the overlay has one), loads it into the cluster, installs metrics-server, and requires the Deployment to roll out, every workload resource Argo CD manages to be Healthy and the HPA to read CPU (2% in the run). |
 | `cosign verify` of the published image (CI job "Verify the signature of the published image") | **Run on GitHub: pass.** It finds the newest successful publish run of workflow 01 on `main`, verifies `ghcr.io/joxejaime/release-tracker:sha-<commit>` against that workflow's keyless identity, and prints the image digest to the job summary. |
