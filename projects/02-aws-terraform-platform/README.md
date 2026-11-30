@@ -4,6 +4,16 @@ Infrastructure as code for running the container from project 01 on AWS: a multi
 behind an Application Load Balancer, autoscaling, alarms, and a pipeline that plans on pull requests and
 applies only through a protected environment, authenticated with short-lived OIDC credentials.
 
+## What has run, and what has not
+
+| Part | Status |
+|---|---|
+| Keyless OIDC roles (one plan role, one apply role per environment), state bucket bootstrap, VPC module | **Applied to a real AWS account** (adapted, in the private Fut In repository) and deployed through by GitHub Actions on every push to `dev`. Since 2026-11-28 its infrastructure changes also go through a plan-on-push, manual-apply pipeline in a GitHub Environment |
+| Network module | 7 `terraform test` runs on GitHub against a mocked AWS provider (subnet maths, NAT count, input validation) |
+| Every module and environment | `fmt`, wiring check, `init` and `validate` for bootstrap, dev and prod, TFLint and Checkov on every change |
+| ECS Fargate service, ALB, autoscaling, multi-AZ and prod layout | **Written and validated only.** It has never been planned or applied against AWS, and the `ecs-service` module has no tests |
+| `terraform plan` and `apply` in this repository's CI | Skipped here: no AWS role is configured for this repository. They run in Fut In's account |
+
 ![AWS architecture](docs/schematics/02a-aws-architecture.svg)
 
 <sub>Source: [`02a-aws-architecture.mmd`](docs/schematics/02a-aws-architecture.mmd) · [all schematics](docs/schematics/README.md)</sub>
@@ -80,4 +90,4 @@ protection (a variable: on in prod, off in dev). Those that are real hardening w
 ## Next improvements
 Remote module versioning, per-environment IAM boundary for the apply role, WAF on the ALB, Secrets
 Manager integration for the task, a Route 53 + ACM module, cost estimation (Infracost) in PRs, and
-`terraform test` for the modules.
+`terraform test` for the `ecs-service` module (only the network module has tests today).

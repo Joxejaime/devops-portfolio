@@ -1,0 +1,168 @@
+# Fut In: a real product on AWS
+
+*Part of the [portfolio](../README.md). The other three projects are listed in the [showcase index](README.md).*
+
+Applied project 4: the portfolio's practices running a deployed product. This page holds the full evidence, strongest
+first: the measured numbers, the drill on the real server, what CI and the first deploy caught, and then what is not
+yet proven.
+
+**Fut In** (formerly Juega App) is a free iOS and Android app, with a web version that stays open until the store
+release, that organizes pickup football matches: sign-ups, guest places for people without the app, teams balanced from
+past ratings and results, teammate ratings, goals and own goals, and monthly and yearly stats that players can share as
+cards. I co-founded it and own development and operations; my partner owns marketing and sales.
+
+It is **live and running** on an AWS EC2 instance that I created and configured myself, with Terraform adapted from
+component 02, and every push to `dev` is deployed to it by GitHub Actions. Test users are using it now (a closed test,
+not a public release). `dev` is the branch and environment that is deployed today; `main` is the production branch, and
+CI runs on both. The source is in a private repository because the app is headed to the App Store and Google Play; the
+architecture and the decisions are public here, and the source is available on request for hiring processes.
+
+![Fut In architecture: clients reach Caddy, the API and PostgreSQL on one EC2 host; GitHub Actions pushes to ECR through OIDC and deploys over SSM; nightly backups go to S3](schematics/4-pickup-football.svg)
+
+<sub>Diagram source: [`4-pickup-football.mmd`](schematics/4-pickup-football.mmd)</sub>
+
+## Measured on AWS
+
+CloudWatch, Route 53 and Cost Explorer, 7 days to 2026-11-29 (the day of the drill below is left out so it does not
+distort the week), with test users on the app:
+
+| Measure | Result |
+|---|---|
+| Uptime (Route 53 HTTPS check on `/health`, 16 locations) | 100% healthy for all 7 days |
+| Host CPU (`t3.micro`) | 1.9% average, 16.8% peak |
+| CPU credits | Full at about 288 the whole week, so the burstable host never ran short |
+| Instance and system status checks | 0 failures |
+| CloudWatch alarms | All 11 OK on 2026-11-30: the 5 host and service alarms (app down, backup missing, CPU credits, instance check, system check) and the 6 error-budget burn alarms |
+| Nightly backups | Verified and uploaded 7 nights out of 7 (each restored and checked before upload) |
+| Cost | $8.83 of usage from 2026-11-11 to 2026-11-29, about $0.46 a day (EC2, its public IPv4 address, EBS, Route 53 and the probe), all covered by AWS credits; $0 paid against the $20 budget |
+
+Closed-test usage, counted in the database on 2026-11-28: 21 accounts, 13 of them joined in the last 7 days; 10 groups;
+18 matches, 6 in the last 7 days; 55 sign-ups and 13 guest places. In the 7 days to 2026-11-28 there were 0 error-level
+log lines.
+
+These are host, uptime and database numbers. Since 2026-11-30 the API's request counts (requests, 5xx responses and
+responses slower than 250 ms) are also sent to CloudWatch every minute, and six burn-rate alarms watch them; the endpoint
+itself stays off the internet. The only traffic recorded so far is my own tests, so no request-level numbers from real
+users are published yet.
+
+## The drill on 2026-11-30
+
+Run on the real development server and written up in the private repository's game-day report. Commands ran through
+Systems Manager Run Command.
+
+**Outage.** I stopped the API on purpose. The probe runs every 5 minutes and the alarm needs two failures in a row, so the
+design is a page within 5 to 10 minutes. It held:
+
+| Time (UTC) | Event |
+|---|---|
+| 21:17:41 | `docker compose stop api`; public `/health` answers 502 straight away |
+| 21:25:47 | `app-down` goes to `ALARM` and publishes to the alerts topic (8 min 6 s after the stop) |
+| 21:26:59 | `docker compose start api` |
+| 21:27:04 | `/health` answers 200 again (about 5 s) |
+| 21:30:47 | `app-down` back to `OK` at the next probe |
+
+Total user-visible outage: 9 min 23 s. No data lost, because PostgreSQL kept running. Almost all of that time is waiting for
+the second probe: a faster page would mean a probe every minute or an alarm on one failure, at the price of more false pages.
+
+**Load.** A 90-second read-only test of two public routes, through Caddy, sent about 113,000 requests at up to 1,365 a
+second with 0 errors and a p99 of 25 ms at 12 clients. CloudWatch counted the same traffic, and CPU peaked at about 75%
+while using about 7 of the 288 CPU credits.
+
+**What this does not prove.** The load generator ran on the same 2-vCPU server, so it competed with the API for CPU. Both
+routes are cheap reads: sign-in (slow password hashing), writes and database-heavy pages were not tested. The burn-rate
+alarms are deployed and evaluating but have not fired, because real traffic never reached their thresholds. The first load
+attempt was discarded because it never connected (the script did not send the TLS hostname Caddy needs).
+
+## What CI and the first real deploy caught, rather than me
+
+- A production check rejected 23.7% of valid random JWT secrets, so about one deploy in four would not have started.
+  It passed on my machine only because my secret happened to qualify. The fix was a looser rule and a test over
+  thousands of random secrets.
+- The image scan found 10 fixable HIGH vulnerabilities, all inside the `npm` bundled with Node. The fix was removing
+  the package managers from the final image, not suppressing the finding.
+- The first `terraform apply` failed on two things a `validate` never sees: a `for_each` whose keys depended on the
+  Elastic IP and so were unknown until apply, and an apostrophe AWS rejects in a security-group rule description.
+- The first deploy was refused by the AWS role: GitHub sends the repository's numeric id in the OIDC subject, so the
+  trust policy written from the repository name did not match. The role now trusts that immutable form, which a
+  renamed or re-created repository cannot reuse.
+- The backup drill compared a restored backup with the live database, which changes whenever anyone uses the app, so a
+  backup that restored but held wrong data would have passed. It now compares against exact counts recorded when the
+  backup was taken.
+- The first infrastructure apply through the pipeline was held at its plan: it would have replaced the alarm email
+  subscription and the budget alerts, because the address stored as a GitHub secret did not match the real one. Nothing
+  was applied until the plan showed only the intended change.
+- AWS refused the uptime probe on the first apply: a new account allows only 10 concurrent Lambda runs and will not
+  reserve any of them. The probe now runs without a reservation, with the reason written next to the setting.
+- After a deploy, `/metrics` was briefly reachable from the internet: the deploy unpacked a new Caddy config, but the
+  running container kept the old file. A post-deploy step now restarts Caddy when its config changes and fails the
+  deploy if `/metrics` answers from outside, and the smoke test checks the same from GitHub.
+- The production plan job failed on the state lock because a GitHub Actions expression (`a && b || c`) falls through to
+  `c` when `b` is an empty string, so the production plan fell back to the development role. The expression now names each
+  environment explicitly.
+- When `main` first received the whole history, gitleaks flagged a made-up string in a test (a sample secret used to
+  check that production accepts strong secrets). I added an ignore entry for that one finding, with the reason written
+  next to it, instead of switching the scan off.
+
+## Not yet proven
+
+- **Request-level numbers from real users** (requests, error rate, latency): collection started on 2026-11-30, and the only
+  traffic so far is my own tests.
+- **A real outage.** The `app-down` alarm exists since 2026-11-28 and fired in the drill above, never for a real outage. It is
+  built on an in-region probe because the Route 53 health check's alarm would have to live in us-east-1, which my
+  organization's region policy blocks.
+- **Burn-rate alarms firing.** The six alarms are deployed and report `OK` with real traffic behind them, but no error ratio
+  has reached their thresholds.
+- **Sign-in and write load**, and the database and server-loss drills, on the real server. The API-stop drill and a read
+  load test ran there; the rest ran on a development PC.
+- **A deploy from `main`.** Production is ready and wired into the pipeline but switched off until the store release, so
+  the job stays skipped.
+- **The app on real iOS and Android devices.** Sign in with Google and Apple is tested only against locally signed test
+  tokens, not the real providers, and the paid plans have not taken a real store purchase.
+
+## What CI and the pipeline have proven
+
+- **CI**, green on `dev` on 2026-11-30 (`main` last passed on 2026-11-24 and is behind `dev`): API lint, typecheck and
+  330 tests; mobile typecheck, lint and 208 tests; hadolint; gitleaks; the Trivy image gate; a production-stack smoke
+  test; a database-encryption check; and backup drills that refuse a damaged backup and broken live data.
+- **Infrastructure workflow**, green on 2026-11-30: `terraform fmt`, a wiring check, `validate` for the bootstrap, dev and
+  prod environments, TFLint, and Checkov with 0 failed checks (386 passed, 52 skipped, each skip with a written reason).
+  The most recent apply, on 2026-11-30 through the Actions pipeline, added the six burn-rate alarms (6 to add, 0 to change,
+  0 to destroy).
+- **The deploy job** has run end to end: image build and SBOM, push to ECR, deploy over SSM through the OIDC role, and an
+  HTTPS smoke test against the running server that checks `/health`, the request ID header and that `/metrics` is not public.
+- **Running on AWS** since 2026-11-11: a restore drill that downloads the newest backup from S3 and checks it (15 tables,
+  row counts matching the manifest); an alarm when no verified backup reaches S3 for 26 hours; a Route 53 HTTPS health
+  check on `/health` from 16 locations; CloudWatch alarms for host and OS failure and low CPU credits; alarm, budget and
+  cost-anomaly emails. Added 2026-11-28: the uptime probe and its `app-down` alarm.
+
+## How it is built
+
+| Area | What it uses |
+|---|---|
+| CI (adapted from [01](../projects/01-secure-cicd-pipeline)) | Lint, typecheck, API and mobile tests (API against a real PostgreSQL), hadolint, gitleaks, Trivy gate on the image, SBOM, a production-stack smoke test. As in 01 and 02, every action is pinned to a commit SHA, checkouts keep no Git token on disk, and Checkov writes SARIF plus a summary of open versus documented skips |
+| Infrastructure (adapted from [02](../projects/02-aws-terraform-platform)) | Terraform: the VPC module with NAT and flow logs made optional, one EC2 host (`t3.micro`), ECR, S3, Parameter Store, CloudWatch alarms; provider lock files committed |
+| Infrastructure pipeline (from [02](../projects/02-aws-terraform-platform)) | Every push to `dev` and every pull request that touches `infra/` runs `terraform plan` with a read-only OIDC role and shows the changes in the run summary. Applying is a manual run in a GitHub Environment: it plans again and applies exactly that plan, with a separate role only that environment can assume, whose IAM rights are limited to this environment's own roles. Each environment is planned from the branch that deploys it (dev from `dev`, production from `main`, both on pull requests), and production applies only from `main`, in its own GitHub Environment with its own plan and apply roles. Settings reach Terraform only when set, so each environment keeps its defaults |
+| Delivery | Deploy role trusts one branch of one repository, pinned to GitHub's immutable OIDC subject (repository ids, not just names); the image is pushed to ECR and started over SSM, no SSH, port 22 closed. The deploy job runs only after every other check passes and ends with an HTTPS smoke test |
+| Observability and SLOs (from [04](../projects/04-observability-slo)) | A request ID on every response and in error bodies, Prometheus-format `/metrics` by route (answered with 404 from outside by Caddy), two written SLOs (99.5% availability, 95% of requests under 250 ms) with the PromQL to measure them and an error-budget policy. An uptime probe (a small Lambda in the server's region that calls `/health` every 5 minutes) feeds an `app-down` alarm that emails when two probes in a row fail or the probe stops reporting. Since 2026-11-30, request counts reach CloudWatch every minute and four window alarms and two composite alarms watch the error ratio (fast burn at 7.2% over 1 hour and 5 minutes, slow burn at 3% over 6 hours and 30 minutes; a window with too few requests counts as healthy) |
+| Data safety (from [08](../projects/08-disaster-recovery-autopilot)) | Database accepts encrypted connections only; each nightly backup is restored into a scratch database and checked when it is taken, and carries a SHA-256 and exact row counts; a backup of live data that fails its integrity checks is refused; `restore.sh` runs the drill before replacing anything |
+| Reliability practice (from [07](../projects/07-sre-reliability-lab)) | Three game days with hypotheses and measured results: crashes, a memory leak and spoofed addresses, then damaged backups and broken live data (both on a development PC), then the outage and load drill on the AWS server. Runbooks per alarm, written recovery targets and a postmortem template |
+| Application security | Rotating refresh tokens with reuse detection, per-account login lockout, row locks so a roster never overfills |
+| Release readiness | Production is ready to apply but not created, so it adds no cost: a second server like dev, demo mode refused, and a real domain, sender, moderators and alert email required before it starts. The app is renamed Fut In (store id `com.futin.app`) and a checklist for the store release is written. The app ships on the phone stores only; a server setting turns the web into the legal pages plus "open in Fut In" links on release day, while the dev server keeps the whole web app |
+| Match guests | Admins fill free places with numbered guests. Guests count toward capacity under the same row locks as sign-ups, play on teams with a neutral strength, and their goals count in the score. They live in their own table, so they never enter ratings, stats or rankings, and nothing changes after kickoff |
+| Paid plans | Two optional plans (Fut In Plus for players, Organizador for group organizers) are built into the API and app but not on sale. A RevenueCat webhook checks a shared secret in constant time, applies each event once by its id, and keeps a cancelled plan until it expires. A group counts as premium only while its owner or an admin holds Organizador. Tested with test events only; real store purchases are not wired yet |
+| Fair teams | A pure function splits players by position, then spreads the strongest of each position so both teams end level on average strength. Strength comes from received ratings (this group first, then everywhere, recent matches weighted a little more) nudged by recent results. Measured over 400 simulated groups (not real matches yet): average gap between teams 0.19 points, against 1.27 without it. The randomizer is optional and admins can still change teams by hand |
+| Sign-in with Google and Apple | The API checks the provider's signature, issuer, audience, expiry and nonce, and keeps only the provider's stable id. A provider login links to an existing account only when that account's email was confirmed, so registering someone's address first cannot take the account over. Accounts without a password confirm deletion with the provider |
+| Privacy by design | Profile photos are small, stored in the database (so backups cover them) and visible only to people who share a group. Share cards are drawn on the phone and show only the player's own numbers; the predicted win chance used for balancing is never shown or returned |
+
+## The cost decision
+
+One server at about $14 a month (including the uptime check) instead of ECS, a load balancer and a NAT gateway at
+$40–50+ before there are users. Measured since the server started on 2026-11-11: a steady $0.46 a day, which is $14 a
+month, so the estimate held. It is a deliberate first-deployment choice, scaled up once real users need the capacity:
+the image, settings and backups carry over unchanged when traffic justifies moving to ECS and RDS, and the conditions for
+that move are written down in advance. A $20 monthly budget and a cost anomaly monitor, both in Terraform, email me before
+spend drifts.
+
+`TypeScript` `Fastify` `PostgreSQL` `Expo` `Docker Compose` `Caddy` `Terraform` `AWS` `GitHub Actions` `SLOs`
+
+Back to the [portfolio README](../README.md).

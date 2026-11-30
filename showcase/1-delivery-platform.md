@@ -10,14 +10,27 @@ Built from [01](../projects/01-secure-cicd-pipeline) · [02](../projects/02-aws-
 
 ![From a commit to an on-call page](schematics/1-delivery-platform.svg)
 
-## The four stages
+## Proven
 
-| Stage | What it does | Decisions worth asking about |
-|---|---|---|
-| **Ship** · [01](../projects/01-secure-cicd-pipeline) | Lint, 15 unit tests, Dockerfile lint and secret scan on every pull request; image built and smoke-tested; Trivy fails the build on fixable HIGH or CRITICAL findings; SBOM per build; on `main` the image is published by digest, signed keylessly with cosign and given a provenance attestation | Why fail only on *fixable* findings; why sign the digest rather than the tag; least-privilege `permissions:` per job |
-| **Run** · [02](../projects/02-aws-terraform-platform) | Terraform modules for a multi-AZ VPC and ECS Fargate behind an ALB, separate dev and prod, remote state with locking, plan on pull request and apply behind an environment approval using GitHub OIDC | One shared NAT gateway in dev against one per AZ in prod; OIDC instead of access keys; why the task role starts with no permissions |
-| **Deploy** · [03](../projects/03-k8s-gitops) | Kustomize base with dev and prod overlays, Argo CD auto-syncing dev and waiting for a human on prod, Pod Security `restricted`, default-deny networking, and a policy checker with tests that prove it rejects bad manifests | Why dev self-heals but prod waits; rollback as a reverted pull request; mutation tests on every policy rule |
-| **Observe** · [04](../projects/04-observability-slo) | Multi-window burn-rate alerts at 14.4x, 6x, 3x and 1x generated from one SLO file, Alertmanager routing and inhibition, dashboards as code, runbooks, a postmortem template and a game-day plan | Why two windows per alert; what inhibition prevents; why a runbook link rides on every page |
+All four workflows run on GitHub and pass.
+
+- **01** — lint, tests, hadolint, gitleaks, image build, container smoke test, Trivy gate, SBOM, GHCR publish by digest, cosign keyless signature, provenance attestation
+- **02** — `fmt`, module wiring check, `init` and `validate` for bootstrap, dev and prod, 7 `terraform test` runs on the network module (mocked provider), TFLint, Checkov with its first 21 findings triaged and each skip justified in the code
+- **02 on AWS** — applied and running in [Fut In](../README.md#4--applied-fut-in-private-product-deployed)'s AWS account, adjusted to what it needs today: the VPC module, the
+  state and OIDC bootstrap and the keyless deploy role, with every push to its `dev` branch deployed through them.
+  One server takes the place of the ECS service and multi-AZ layout until its scale-up conditions are met
+- **03** — `kustomize build`, strict kubeconform validation, policy checks on both overlays, 15 policy tests, an Argo CD sync and self-heal with the published image on a throwaway kind cluster, and `cosign verify` of the image 01 published
+- **04** — generated-file drift check, promtool config and rule checks, 8 alert-rule scenarios, amtool, and a live Compose stack where injected errors fire `AvailabilityFastBurn` 180 s later and the alert reaches the pager route in the webhook sink
+
+## Not proven
+
+Argo CD has synced the dev application only on a throwaway kind cluster in CI, never on a persistent cluster. A real
+burn-rate alert fires only on the Compose stack in CI; on Fut In six burn-rate alarms are deployed but have never fired.
+03's manual `promote` job has run once: it verified the signature and pinned the image digest, but its last step, opening
+the pull request, was blocked by a repository setting, so that PR was opened by hand and merged after CI passed with the
+digest.
+[The portfolio guide](../projects/00-start-here/docs/PORTFOLIO-GUIDE.md) is the plan for converting each of
+those into evidence.
 
 ## What the pipeline caught
 
@@ -30,21 +43,14 @@ A second failure was infrastructure, not security: the vulnerability database do
 step died with no explanation, because its stderr was discarded. It now retries, falls back to a second
 mirror, and prints the real error.
 
-## Proven
+A third came from the GitOps side: with the image pinned by digest, the pod never became Ready on the kind cluster,
+because `kind load` stores an image without its registry digest name. The job now pulls the digest on the node itself.
 
-All four workflows run on GitHub and pass.
+## The four stages
 
-- **01** — lint, tests, hadolint, gitleaks, image build, container smoke test, Trivy gate, SBOM, GHCR publish by digest, cosign keyless signature, provenance attestation
-- **02** — `fmt`, module wiring check, `init` and `validate` for bootstrap, dev and prod, TFLint, Checkov with its first 21 findings triaged and each skip justified in the code
-- **03** — `kustomize build`, strict kubeconform validation, policy checks on both overlays, 15 policy tests
-- **02 on AWS** — applied and running in [Fut In](../README.md#4--applied-fut-in-private-product-deployed)'s AWS account, adjusted to what it needs today: the VPC module, the
-  state and OIDC bootstrap and the keyless deploy role, with every push to its `dev` branch deployed through them.
-  One server takes the place of the ECS service and multi-AZ layout until its scale-up conditions are met
-- **04** — generated-file drift check, promtool config and rule checks, 8 alert-rule scenarios, amtool, compose validation, plus one real end-to-end run where injected errors fired an alert that reached a webhook
-
-## Not proven
-
-Argo CD has synced the dev application only on a throwaway kind cluster in CI, never on a persistent cluster;
-the Grafana dashboard and a real burn-rate alert are checked on a Compose stack in CI, but not on Fut In; and 03's manual `promote` job has run once (it verified the signature and pinned the image digest, but its last step, opening the pull request, was blocked by a repository setting, so that PR was opened by hand and merged after CI passed with the digest).
-[The portfolio guide](../projects/00-start-here/docs/PORTFOLIO-GUIDE.md) is the plan for converting each of
-those into evidence.
+| Stage | What it does | Decisions worth asking about |
+|---|---|---|
+| **Ship** · [01](../projects/01-secure-cicd-pipeline) | Lint, 15 unit tests, Dockerfile lint and secret scan on every pull request; image built and smoke-tested; Trivy fails the build on fixable HIGH or CRITICAL findings; SBOM per build; on `main` the image is published by digest, signed keylessly with cosign and given a provenance attestation | Why fail only on *fixable* findings; why sign the digest rather than the tag; least-privilege `permissions:` per job |
+| **Run** · [02](../projects/02-aws-terraform-platform) | Terraform modules for a multi-AZ VPC and ECS Fargate behind an ALB, separate dev and prod, remote state with locking, plan on pull request and apply behind an environment approval using GitHub OIDC | One shared NAT gateway in dev against one per AZ in prod; OIDC instead of access keys; why the task role starts with no permissions |
+| **Deploy** · [03](../projects/03-k8s-gitops) | Kustomize base with dev and prod overlays, Argo CD auto-syncing dev and waiting for a human on prod, Pod Security `restricted`, default-deny networking, and a policy checker with tests that prove it rejects bad manifests | Why dev self-heals but prod waits; rollback as a reverted pull request; mutation tests on every policy rule |
+| **Observe** · [04](../projects/04-observability-slo) | Multi-window burn-rate alerts at 14.4x, 6x, 3x and 1x generated from one SLO file, Alertmanager routing and inhibition, dashboards as code, runbooks, a postmortem template and a game-day plan | Why two windows per alert; what inhibition prevents; why a runbook link rides on every page |
