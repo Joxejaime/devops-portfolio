@@ -171,12 +171,21 @@ once the first probes arrived, and the latest deploy (also 2026-11-28) came up h
 | Usage (closed test, database counts on 2026-11-28) | 21 accounts, 13 of them joined in the last 7 days; 10 groups; 18 matches, 6 in the last 7 days; 55 sign-ups and 13 guest places |
 | API errors | 0 error-level log lines in the 7 days |
 
-These are host, uptime and database numbers. Request counts, error rate and latency come from the API's `/metrics`, which is
-kept off the internet and is not collected into CloudWatch yet, so they are not published here.
+These are host, uptime and database numbers. Since 2026-11-30 the API's request counts (requests, 5xx responses and responses
+slower than 250 ms) are also sent to CloudWatch every minute, and six burn-rate alarms watch them; the endpoint itself stays
+off the internet. The only traffic recorded so far is my own tests (below), so no request-level numbers from real users
+are published yet.
+
+**Run on the AWS server on 2026-11-30** (written up in the private repository's game-day report):
+the `app-down` alarm fired 8 min 6 s after I stopped the API on purpose and the site was back about 5 s after I started it
+(9 min 23 s outage in all, no data lost); a 90-second read-only load test of two public routes sent about 113,000 requests
+at up to 1,365 a second with 0 errors, p99 25 ms, and used about 7 of the 288 CPU credits. The load generator ran on the same
+server and the routes are cheap reads, so sign-in and writes are still unmeasured.
 
 **Not yet proven:** request-level numbers from real users (requests, error rate and latency; see above), an alert for a real outage (the `app-down` alarm exists since 2026-11-28, built on an in-region probe because
-the Route 53 health check's alarm would have to live in us-east-1, which my organization's region policy blocks; it has never fired for a real outage), the load
-test and failure drills repeated on the real server (they ran on a development PC), burn-rate alerts, a deploy from
+the Route 53 health check's alarm would have to live in us-east-1, which my organization's region policy blocks; it fired in the drill above, never for a real outage), burn-rate
+alerts firing (the six alarms are deployed and evaluating, but no error ratio has reached their thresholds), sign-in and write load and
+the database and server-loss drills on the real server (the API-stop drill and a read load test ran there; the rest ran on a development PC), a deploy from
 `main` (production is ready and wired into the pipeline but switched off until the store release, so the job stays skipped), and the app on
 real iOS and Android devices. Sign in with Google and Apple is tested only against locally signed
 test tokens, not the real providers, and the paid plans have not taken a real store purchase. Source code is available on request for hiring processes.
@@ -283,7 +292,9 @@ scripts. 05's and 06's Terraform is next, planned for Fut In once it reaches 5,0
 
 **Not proven anywhere yet in these eight components:** an Argo CD
 sync on a persistent cluster (a sync, self-heal and a running pod on a throwaway kind cluster now run in CI) and the manual
-`promote` job of 03, which has never been run. Signing is proven (the `publish` job of 01 passes on `main`), and so is
+`promote` job of 03 end to end: it ran once on `main` (verified the signature and wrote the image digest into the dev overlay),
+but could not open its own pull request because the repository setting that lets Actions create pull requests is off, so I opened
+that one by hand (#106, merged after the kind job passed with that digest). Signing is proven (the `publish` job of 01 passes on `main`), and so is
 verification: 03's `verify-published-image` job runs `cosign verify` against the newest image 01 published on `main`.
 [`projects/00-start-here/docs/PORTFOLIO-GUIDE.md`](projects/00-start-here/docs/PORTFOLIO-GUIDE.md) is the plan
 for turning each of those into evidence.

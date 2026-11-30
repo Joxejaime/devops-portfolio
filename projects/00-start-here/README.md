@@ -67,7 +67,7 @@ restore practices run in [Fut In](../../README.md#4--applied-fut-in-private-prod
 planned for Fut In once it reaches 5,000 users.
 
 **Still unproven anywhere:** an Argo CD sync on a persistent cluster (CI now syncs the dev application on a throwaway kind cluster),
-and 03's manual `promote` job (`cosign verify` of the published image now runs in CI).
+and 03's manual `promote` job end to end (it ran once: signature verified and digest pinned, but opening the pull request needs the repository setting "Allow GitHub Actions to create and approve pull requests", which is off; the PR was opened by hand).
 Anything marked "Not run" in a project table has not been executed.
 
 Run every offline check, from the repository root:
