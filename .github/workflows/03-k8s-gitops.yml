@@ -113,14 +113,17 @@ jobs:
           image=$(kubectl kustomize "${K8S_DIR}/k8s/overlays/dev" | awk '/image:/ {print $2; exit}')
           echo "overlay image: $image"
           if [[ "$image" == *@sha256:* ]]; then
-            # The overlay pins a published, signed digest: use exactly that image.
+            # The overlay pins a published, signed digest. A digest reference only resolves on the
+            # node under its registry digest, so the node itself pulls it (docker save/kind load
+            # would store the image without that name).
             echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
             docker pull "$image"
+            docker exec gitops-control-plane ctr -n k8s.io images pull --user "$GITHUB_ACTOR:$GH_TOKEN" "$image"
           else
             # Placeholder tag: build the real application image from project 01 under that name.
             docker build --build-arg APP_VERSION=ci -t "$image" projects/01-secure-cicd-pipeline
+            kind load docker-image "$image" --name gitops
           fi
-          kind load docker-image "$image" --name gitops
       - name: Install metrics-server (so the HPA can read CPU)
         run: |
           kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.7.2/components.yaml
