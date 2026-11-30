@@ -2,7 +2,17 @@
 
 Metrics, dashboards and alerting for the service, built around two service level objectives and
 **multi-window, multi-burn-rate alerts**. The alert rules are generated from a single definition and
-covered by unit tests that replay synthetic traffic.
+covered by unit tests that replay synthetic traffic. It covers metrics and alerts; logs and tracing are not part of it.
+
+## What has run, and what has not
+
+| Part | Status |
+|---|---|
+| A real fault against a live stack | **Runs in CI on every change.** CI builds the Compose stack, injects 50% errors, `AvailabilityFastBurn` fires in Prometheus 180 s later and reaches the Alertmanager pager route in the webhook sink after 190 s |
+| Alert rules | Generated from one file with a drift check, and 8 `promtool test rules` scenarios replay synthetic traffic |
+| The SLO method on a real product | **Running in Fut In** (private repository), with CloudWatch instead of Prometheus: since 2026-11-30 its request counts are sent every minute and six burn-rate alarms watch them. They are deployed and evaluating, and have not fired because real traffic is too low |
+| Alertmanager inhibition (a page suppresses duplicate tickets) | Configured and validated with `amtool`; its behaviour is not tested |
+| Logs, tracing | Not covered |
 
 ![Observability stack](docs/schematics/04a-observability-stack.svg)
 
@@ -50,8 +60,8 @@ Full walkthrough: [`docs/game-day.md`](docs/game-day.md).
 | `docker compose config` | Run: pass (also in GitHub Actions) |
 | GitHub Actions on the pull request: generated files up to date, `promtool` config/rules checks, rule unit tests, `amtool`, compose validation | **Run on GitHub: pass.** |
 | **End-to-end:** real Prometheus and Alertmanager binaries scraping the real app with injected 500s, alert fired and delivered to a webhook | Run once in the build environment, see `docs/evidence/e2e-run.md` |
-| The Docker Compose stack itself and the Grafana dashboard rendering | **Not run.** No Docker daemon in the build environment. The first `make up` is the real test; the dashboard JSON has never been rendered by Grafana. |
-| Running live in a real product (Fut In, private repository) | **Method only, running.** Two written SLOs, an error-budget policy and a route-labelled `/metrics` endpoint, checked in CI at the edge. The PromQL there has not been run against a live Prometheus, and no alert burns on it yet. |
+| The Docker Compose stack, the Grafana dashboard and a live burn-rate alert (CI job "Compose stack, Grafana dashboard and a live alert", `scripts/stack_drill.py`) | **Run on GitHub: pass.** CI builds the stack, checks Prometheus scrapes the app, checks Grafana provisioned the dashboard and that all 7 panels' queries run through Grafana (the panels that should have data do), confirms nothing fires while healthy, then switches the load generator to 50% errors. `AvailabilityFastBurn` fired in Prometheus 180 s later, reached the Alertmanager pager route in the webhook sink after 190 s, and showed on the dashboard's "Firing alerts" panel. |
+| Running live in a real product (Fut In, private repository) | **Running, adapted to CloudWatch.** Two written SLOs, an error-budget policy and a route-labelled `/metrics` endpoint, checked in CI at the edge. Since 2026-11-30 the request counts reach CloudWatch every minute and four window alarms plus two composite alarms watch the error ratio (7.2% over 1 hour and 5 minutes, 3% over 6 hours and 30 minutes). All six report `OK` with real traffic behind them; none has fired. The PromQL has not been run against a live Prometheus there. |
 
 ## Next improvements
 Long-term storage for a true 30-day budget panel; an external synthetic probe; tracing (OpenTelemetry);

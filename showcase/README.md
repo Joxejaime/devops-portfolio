@@ -11,4 +11,4 @@ the reading view: what the project does, how it is built, and what has actually 
 | **3** | [Developer platform](3-developer-platform.md) | 06 | A paved road: one command produces a service that already meets the rules |
 | **4** | [Fut In (applied)](4-fut-in.md) | 01 · 02 · 04 · 07 · 08 | A real product on AWS using these practices: Terraform, keyless deploys, verified backups, alarms and measured uptime |
 
-All eight component workflows run on GitHub. Each page ends with what is proven and what is not.
+All eight component workflows run on GitHub. Each page says what is proven and what is not.

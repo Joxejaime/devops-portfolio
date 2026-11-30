@@ -74,6 +74,9 @@ Repository-level variables (**Settings → Secrets and variables → Actions →
 
 Without this, every other control above can be walked around by committing straight to `main`.
 
+> **Status in the portfolio repository:** this ruleset is not switched on for `main` yet, so there every change goes
+> through a pull request by habit, not because GitHub forces it. Turn it on before relying on the controls above.
+
 ## What this does and does not buy you
 
 It means a deploy to `prod` requires a pull request into `main`, passing checks, a reviewer on

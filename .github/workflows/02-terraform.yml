@@ -2,7 +2,7 @@ name: 02 - Terraform platform
 
 on:
   push:
-    branches: [main, staging]
+    branches: [main]
     paths:
       - "projects/02-aws-terraform-platform/**"
       - ".github/workflows/02-terraform.yml"
@@ -58,6 +58,24 @@ jobs:
           terraform init -backend=false -input=false
           terraform validate
 
+  module-tests:
+    name: Network module tests (terraform test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4
+        with:
+          terraform_version: 1.13.0
+          terraform_wrapper: false
+      - name: Plan-level tests against a mocked AWS provider
+        working-directory: ${{ env.TF_DIR }}/modules/network
+        run: |
+          terraform init -backend=false -input=false
+          terraform test
+
   security:
     name: IaC security scan
     runs-on: ubuntu-latest
@@ -85,7 +103,7 @@ jobs:
           tflint --init
           tflint --recursive --minimum-failure-severity=warning
       - name: Checkov
-        uses: bridgecrewio/checkov-action@45edc9d8856b664db2ec251f5f8632361f0a67aa # v12
+        uses: bridgecrewio/checkov-action@b782b35c8411ff565b881fba67ceebdb426d7dc4 # v12
         with:
           directory: ${{ env.TF_DIR }}
           framework: terraform
@@ -112,7 +130,7 @@ jobs:
           jq '.runs[].results |= map(select((.suppressions // []) | length == 0))' "$f" > sarif-filtered/checkov.sarif
       - name: Upload SARIF
         if: always()
-        uses: github/codeql-action/upload-sarif@9418214df1f2c4b8128c770156c409013b07d6b9 # v3
+        uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3
         with:
           sarif_file: sarif-filtered/checkov.sarif
 

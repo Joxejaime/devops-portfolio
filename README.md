@@ -1,66 +1,51 @@
 # DevOps & Cloud portfolio — Jaime Castillo Araujo
 
+DevOps and cloud engineer in Managua, Nicaragua, open to **remote roles across Latin America** (DevOps, Cloud or AWS,
+Platform, and SRE where the job is reliability engineering rather than the pager alone).
+[Email](mailto:castilloajosejaime@gmail.com) · [GitHub](https://github.com/Joxejaime) · [LinkedIn](https://www.linkedin.com/in/jaime-castillo-araujo)
+
 **Three projects covering the path from a commit to a deployed service, staying up under failure, and
 recovering with evidence.** Built as eight self-contained components, each with its own tests, docs, diagrams and
-CI pipeline. All eight run on GitHub Actions and the latest run of each passes; the one failure in their history is
-listed below. A real product, [Fut In](#4--applied-fut-in-private-product-deployed), runs live on AWS using
-several of them.
+CI pipeline. All eight run on GitHub Actions and the latest run of each passes; the three failures in their history
+are [listed below](#measured-ci-runs-on-main). A real product, [Fut In](#4--applied-fut-in-private-product-deployed),
+runs live on AWS using several of them.
 
 `Terraform` `Kubernetes` `AWS` `GitHub Actions` `Docker` `Prometheus` `Argo CD` `Python`
 
-## Highlights
+## Strongest evidence first
 
-- **A real product on AWS:** Fut In, which I co-founded, runs on EC2 with Terraform, keyless GitHub Actions deploys over
-  SSM (no SSH) and nightly backups that are restored and checked before they count. [Evidence](showcase/4-fut-in.md).
-- **Measured, not claimed:** 100% uptime over 7 days to 2026-11-28 on a Route 53 check from 16 locations, 1.9% average CPU,
-  about $0.45 a day.
-- **Tested:** 330 API and 208 mobile tests in Fut In, and tests or checks in each of the eight components.
-- **Secure by default:** in components 01 and 02 and in Fut In, every action is pinned to a commit SHA, and Trivy, gitleaks and hadolint gates and short-lived OIDC credentials are used.
-- **Honest about gaps:** what has not been run is listed in [what is proven, and what is not](#what-is-proven-and-what-is-not).
+| Evidence | What happened | Read more |
+|---|---|---|
+| **A real product, live on AWS** | Fut In, which I co-founded, runs on one EC2 host with Terraform and is deployed by GitHub Actions through keyless OIDC and SSM (no SSH). It is in a closed test with test users. Seven days to 2026-11-29: 100% healthy on a Route 53 check from 16 locations, 1.9% average CPU, about $0.46 a day | [Fut In](showcase/4-fut-in.md) |
+| **A failure drilled on the real server** | On 2026-11-30 I stopped the API on purpose. The `app-down` alarm fired 8 min 6 s later and the site was back about 5 s after I started it, with no data lost. A read-only load test sent about 113,000 requests with 0 errors and a p99 of 25 ms | [Drill results](showcase/4-fut-in.md#the-drill-on-2026-11-30) |
+| **Alerts tested like code** | Burn-rate alerts are generated from one SLO file. CI injects 50% errors into a real Prometheus stack: the alert fires 180 s later and reaches the pager route. The same method runs on Fut In, where six burn-rate alarms are deployed (none has fired; real traffic is still too low) | [04](projects/04-observability-slo) |
+| **Keyless AWS delivery** | OIDC instead of stored keys, one role per environment, a plan on every push and a manual apply inside a GitHub Environment. Applied to a real AWS account. The first apply and the first deploy each failed on something `validate` cannot see; both fixes are written up | [02](projects/02-aws-terraform-platform) |
+| **Backups that are checked** | Every nightly backup is restored into a scratch database and verified before it is uploaded: 7 of 7 nights in the last week. A restore drill from the S3 copy passed on the server | [08](projects/08-disaster-recovery-autopilot) |
+| **Gates that stop things** | The Trivy gate failed its first real run on four fixable HIGH CVEs. The fix was removing the package installers, not suppressing the finding. 115 CI runs on `main`, 112 passed, and each of the 3 failures is explained | [01](projects/01-secure-cicd-pipeline) |
+
+**Not proven yet**, in the same plain terms: no real incident has happened; an Argo CD sync on a persistent cluster
+(it runs on a throwaway kind cluster in CI); production on AWS (written in Terraform, deliberately switched off until the
+store release); request-level numbers from real users; the app on real phones; real Google and Apple sign-in and a real
+store purchase. The full list is [further down](#what-is-proven-and-what-is-not).
 
 ---
 
-## About me
+## What is proven, and what is not
 
-I'm **Jaime Castillo Araujo**, based in Managua, Nicaragua.
+Nothing here is claimed unless it has been run. Each component README ends with its own **Verification status** table.
 
-I'm a DevOps and cloud engineer. I've worked as a **freelance DevOps and cloud consultant (part-time) since 2023**, and
-I'm **co-founder and technical lead of Fut In** (section 4), which I built and run on AWS. I came from a tech
-support background.
+| Component | Strongest result | Ran on | Not yet proven |
+|---|---|---|---|
+| [01](projects/01-secure-cicd-pipeline) Secure CI/CD | Trivy gate caught four fixable HIGH CVEs on its first run; image published by digest with a keyless cosign signature and provenance | GitHub Actions; gate structure reused in Fut In | |
+| [02](projects/02-aws-terraform-platform) AWS platform | Keyless OIDC deploy and plan/apply pipeline applied to a real AWS account (adapted, in Fut In); 7 `terraform test` runs | GitHub Actions; real AWS | The ECS Fargate and multi-AZ layout has never been applied |
+| [03](projects/03-k8s-gitops) Kubernetes GitOps | Argo CD sync and self-heal with the published image on a throwaway kind cluster; `cosign verify` of the published image | GitHub Actions | A persistent cluster; the `promote` job end to end (its last step is blocked by a repository setting) |
+| [04](projects/04-observability-slo) Observability | A real injected fault fires the burn-rate alert in 180 s and it reaches the pager route; 8 rule scenarios; the SLO method runs on Fut In | GitHub Actions; Fut In (CloudWatch) | No alarm has fired on real traffic; metrics and alerts only, no logs or tracing |
+| [05](projects/05-ai-reliability-platform) AI reliability | With the primary provider failing 100% of calls, 100% of requests were still answered through the fallback and the circuit closed by itself | GitHub Actions | Providers are mocks; its Terraform has not been applied |
+| [06](projects/06-self-service-platform) Developer platform | Scaffold, validate and generated-tests round trip; every policy rule has a mutation test | GitHub Actions | Its Terraform has not been applied |
+| [07](projects/07-sre-reliability-lab) SRE lab | One SLO file drives the rules; 34 tests including live chaos experiments; the game-day method is used on Fut In | GitHub Actions; method on Fut In | The chaos runner has not run against AWS |
+| [08](projects/08-disaster-recovery-autopilot) DR autopilot | 92 tests against a real PostgreSQL; three recovery drills with committed postmortem drafts; its backup ideas run on Fut In as shell scripts | GitHub Actions; Fut In | The `drpilot` service itself is not deployed; no real incident, so no real postmortem |
 
-That background is where this portfolio comes from. Time on the receiving end of outages teaches you which alerts
-are worth waking someone for, why a runbook matters more than a dashboard, and how much of an incident is
-communication rather than terminal commands. These projects are the next step: building the delivery pipelines,
-the infrastructure and the recovery tooling that decide whether a support queue is calm or on fire.
-
-### What I'm looking for
-
-Open to **remote roles across Latin America**, not limited to Nicaragua.
-
-- DevOps Engineer
-- Cloud Engineer / AWS Engineer
-- Platform or Infrastructure Engineer
-- SRE, where the role is about reliability engineering rather than the pager alone
-
-This repository is deliberately explicit about what has actually been run versus what has only been written. I'd
-rather be hired on what I can defend.
-
-### How this was built
-
-I build this with Claude Code, Anthropic's AI coding tool, under strong human oversight. Claude is the working
-tool; the decisions, the review and the control are mine. I decide what gets built and what each component has to
-prove, review the changes, check the repositories, decide what to fix or move, and run and debug the results. I keep
-a human hand on security and control throughout. The results in the tables below come from checks that actually
-ran, in GitHub Actions or locally. Anything not yet run is listed under "Not proven anywhere yet".
-
-### Contact
-
-| | |
-|---|---|
-| Email | [castilloajosejaime@gmail.com](mailto:castilloajosejaime@gmail.com) |
-| GitHub | [@Joxejaime](https://github.com/Joxejaime) |
-| LinkedIn | [jaime-castillo-araujo](https://www.linkedin.com/in/jaime-castillo-araujo) |
-| Location | Managua, Nicaragua · open to remote across LatAm |
+Fuller tables (the checks that ran, what Fut In reuses, CI run counts) are in [Evidence in detail](#evidence-in-detail).
 
 ---
 
@@ -106,8 +91,6 @@ same rules audit any existing repository by rule ID.
 `Python` `Jinja2` `Terraform` `Kubernetes` `policy-as-code` `OIDC`
 → component [06](projects/06-self-service-platform)
 
----
-
 ## 4 · Applied: Fut In (private product, deployed)
 
 [![Fut In architecture: clients reach Caddy, the API and PostgreSQL on one EC2 host; GitHub Actions pushes to ECR through OIDC and deploys over SSM; nightly backups go to S3](showcase/schematics/4-pickup-football.svg)](showcase/4-fut-in.md)
@@ -119,36 +102,60 @@ adapted from component 02, and every push to `dev` is deployed to it by GitHub A
 and wired into the pipeline but deliberately switched off until the store release. The source is private; the
 architecture, the decisions and the evidence are public.
 
-| Measured on AWS, 7 days to 2026-11-28 | |
+| Measured on AWS, 7 days to 2026-11-29 | |
 |---|---|
 | Uptime (Route 53 HTTPS check, 16 locations) | 100% healthy |
 | Host CPU (`t3.micro`) | 1.9% average, 16.8% peak |
-| Cost | About $0.45 a day |
-| Tests | 330 API and 208 mobile, CI green on `dev` |
+| Cost | About $0.46 a day, covered by AWS credits |
+| Outage drill, 2026-11-30 | Alarm fired after 8 min 6 s; site back about 5 s after the API was restarted |
+| Load test, 2026-11-30 | About 113,000 requests, 0 errors, p99 25 ms (cheap read routes only) |
+| Tests | 330 API and 208 mobile, CI green on `dev` on 2026-11-29 |
 
 **Not yet proven:** request-level numbers from real users, an alert for a real outage, a deploy from `main`, and the
 app on real devices.
 
 → [Full evidence, the cost decision, what CI and the first deploy caught, and what is not yet proven](showcase/4-fut-in.md)
 
+---
+
+## About me
+
+I'm a DevOps and cloud engineer. I've worked as a **freelance DevOps and cloud consultant (part-time) since 2023**, and
+I'm **co-founder and technical lead of Fut In** (section 4), which I built and run on AWS. I came from a tech
+support background.
+
+That background is where this portfolio comes from. Time on the receiving end of outages teaches you which alerts
+are worth waking someone for, why a runbook matters more than a dashboard, and how much of an incident is
+communication rather than terminal commands. These projects are the next step: building the delivery pipelines,
+the infrastructure and the recovery tooling that decide whether a support queue is calm or on fire.
+
+This repository is deliberately explicit about what has actually been run versus what has only been written. I'd
+rather be hired on what I can defend.
+
+### How this was built
+
+I build this with Claude Code, Anthropic's AI coding tool, under strong human oversight. Claude is the working
+tool; the decisions, the review and the control are mine. I decide what gets built and what each component has to
+prove, review the changes, check the repositories, decide what to fix or move, and run and debug the results. I keep
+a human hand on security and control throughout. The results in the tables come from checks that actually
+ran, in GitHub Actions, on the real AWS server or locally. Anything not yet run is listed as not proven.
 
 ---
 
-## What is proven, and what is not
+## Evidence in detail
 
-Nothing here is claimed unless it has been run. Each component README ends with its own
-**Verification status** table.
+### What each component's checks cover
 
 | Component | Checks that have run | Where |
 |---|---|---|
 | [01](projects/01-secure-cicd-pipeline) Secure CI/CD | Lint, 15 unit tests, hadolint, gitleaks, image build, container smoke test, Trivy gate, SBOM, GHCR publish by digest, cosign keyless signature, provenance attestation | GitHub Actions |
-| [02](projects/02-aws-terraform-platform) AWS platform | `fmt`, module wiring check, `init` + `validate` for bootstrap/dev/prod, TFLint, Checkov (21 findings triaged) | GitHub Actions |
-| [03](projects/03-k8s-gitops) Kubernetes GitOps | `kustomize build`, strict kubeconform validation, policy checks on both overlays, 15 policy tests | GitHub Actions |
-| [04](projects/04-observability-slo) Observability | Drift check, promtool config and rule checks, 8 alert-rule scenarios, amtool, compose validation; one real end-to-end alert run | GitHub Actions, local |
-| [05](projects/05-ai-reliability-platform) AI reliability | 46 unit and end-to-end tests, image build and scan, Terraform checks; provider-outage drill | GitHub Actions, local |
+| [02](projects/02-aws-terraform-platform) AWS platform | `fmt`, module wiring check, `init` + `validate` for bootstrap/dev/prod, 7 `terraform test` runs on the network module (mocked provider), TFLint, Checkov (21 findings triaged) | GitHub Actions |
+| [03](projects/03-k8s-gitops) Kubernetes GitOps | `kustomize build`, strict kubeconform validation, policy checks on both overlays, 15 policy tests, Argo CD sync and self-heal with the real image on a kind cluster, `cosign verify` of the published image | GitHub Actions |
+| [04](projects/04-observability-slo) Observability | Drift check, promtool config and rule checks, 8 alert-rule scenarios, amtool, compose validation; a live stack where an injected fault fires `AvailabilityFastBurn` and the alert reaches the pager route (CI job `stack_drill.py`; one earlier run recorded in `docs/evidence/e2e-run.md`) | GitHub Actions |
+| [05](projects/05-ai-reliability-platform) AI reliability | 46 unit and end-to-end tests, image build and scan, Terraform checks; a compose-stack drill in which the primary provider's outage opens the circuit and fires the alert (the first drill ran locally and its evidence is committed) | GitHub Actions |
 | [06](projects/06-self-service-platform) Developer platform | 32 tests, scaffold → validate → generated-tests round trip, Terraform checks | GitHub Actions |
 | [07](projects/07-sre-reliability-lab) SRE lab | Lint, SLO validation, 34 tests including live chaos experiments, promtool rule checks | GitHub Actions |
-| [08](projects/08-disaster-recovery-autopilot) DR autopilot | Lint, playbook validation, 92 pytest tests (91 pass and 1 is skipped on GitHub's runners, which cannot bind IPv6 loopback) against a real PostgreSQL 16 server, three recovery drills with their postmortem drafts committed | GitHub Actions, local |
+| [08](projects/08-disaster-recovery-autopilot) DR autopilot | Lint, playbook validation, 92 pytest tests (91 pass and 1 is skipped on GitHub's runners, which cannot bind IPv6 loopback) against a real PostgreSQL 16 server, three recovery drills with their postmortem drafts committed | GitHub Actions |
 
 ### Running live in Fut In
 
@@ -162,11 +169,11 @@ versions are adapted copies in a private repository, and its deployed environmen
 | [01](projects/01-secure-cicd-pipeline) Secure CI/CD | Same gate structure: hadolint, gitleaks, Trivy at HIGH/CRITICAL, SBOM, and a deploy job that waits for every other check. The "remove the package managers from the image" fix was reused after Trivy found 10 HIGH findings inside the bundled `npm` | cosign signing, provenance, publishing by digest |
 | [02](projects/02-aws-terraform-platform) AWS platform | The VPC module (with NAT and flow logs made optional), the state bucket and OIDC provider bootstrap, the OIDC deploy role with no stored keys, TFLint and Checkov. **Applied to a real AWS account** and deployed through; since 2026-11-28 infrastructure changes also go through a plan-on-every-push, manual-apply workflow in a GitHub Environment | The ECS service module, multi-AZ layout, production environment |
 | [03](projects/03-k8s-gitops) Kubernetes GitOps | Nothing | Everything: Fut In runs on one host with Docker Compose |
-| [04](projects/04-observability-slo) Observability | The SLO method: two written objectives, error-budget policy, request metrics by route, with the PromQL to measure them, plus an uptime probe and an `app-down` alarm that emails when the site stops answering | The Prometheus, Alertmanager and Grafana stack; the PromQL has never run against a live Prometheus, so nothing alerts on burn rate |
+| [04](projects/04-observability-slo) Observability | The SLO method: two written objectives, an error-budget policy, request metrics by route with the PromQL to measure them, an uptime probe with an `app-down` alarm, and, since 2026-11-30, request counts sent to CloudWatch every minute with six burn-rate alarms on them | The Prometheus, Alertmanager and Grafana stack (it runs in CI, where a real fault fires the alert; Fut In uses CloudWatch alarms instead). The burn-rate alarms are deployed and evaluating but have not fired, because real traffic is too low |
 | [05](projects/05-ai-reliability-platform) AI reliability | Nothing yet: its ECS Fargate, ALB and autoscaling Terraform is planned for Fut In once it reaches 5,000 users | Everything today |
 | [06](projects/06-self-service-platform) Developer platform | Nothing yet: its per-service environment module is planned for Fut In once it reaches 5,000 users | Everything today |
-| [07](projects/07-sre-reliability-lab) SRE lab | The game-day method (hypothesis, injection, observation, verdict, follow-ups). Two game days run: crashes, memory runaway, spoofed addresses, load, then damaged backups and broken live data. One finding is live: a CloudWatch low-CPU-credits alarm on the instance | The chaos runner and simulator code; both game days ran on a development PC, not on AWS |
-| [08](projects/08-disaster-recovery-autopilot) DR autopilot | The ideas, adjusted into shell scripts and **deployed on the instance** (a verified backup with a manifest every night at 03:15 UTC from 2026-11-12, 18 of 18 through 2026-11-29): restore every backup into a scratch database, verify checksum and row counts, refuse suspect data, a restore drill before any real restore; CI proves the refusals on every push. A drill from the S3 copy has passed on the server, and an alarm fires if no verified backup reaches S3 for 26 hours. Also runbooks per alarm, RPO/RTO, a postmortem template | The `drpilot` service as written (its logic runs as the shell scripts instead); no real incident has happened, so no postmortem has been written from one |
+| [07](projects/07-sre-reliability-lab) SRE lab | The game-day method (hypothesis, injection, observation, verdict, follow-ups). Two game days ran on a development PC (crashes, memory runaway, spoofed addresses, load, then damaged backups and broken live data), and a third drill ran on the AWS server on 2026-11-30 (stopping the API, plus a load test). One finding is live: a CloudWatch low-CPU-credits alarm on the instance | The chaos runner and simulator code |
+| [08](projects/08-disaster-recovery-autopilot) DR autopilot | The ideas, adjusted into shell scripts and **deployed on the instance** (a verified backup with a manifest every night at 03:15 UTC from 2026-11-12): restore every backup into a scratch database, verify checksum and row counts, refuse suspect data, a restore drill before any real restore; CI proves the refusals on every push. A drill from the S3 copy has passed on the server, and an alarm fires if no verified backup reaches S3 for 26 hours. Also runbooks per alarm, RPO/RTO, a postmortem template | The `drpilot` service as written (its logic runs as the shell scripts instead); no real incident has happened, so no postmortem has been written from one |
 
 Live status of all eight pipelines:
 
@@ -183,33 +190,43 @@ Live status of all eight pipelines:
 
 | Pipeline | Runs | Passed | Typical duration |
 |---|---|---|---|
-| 01 Secure CI/CD | 12 | 11 | 2m 05s |
-| 02 AWS platform (Terraform) | 18 | 17 | 37s |
-| 03 Kubernetes GitOps | 8 | 8 | 23s |
-| 04 Observability | 7 | 7 | 14s |
-| 05 AI reliability | 15 | 15 | 1m 15s |
-| 06 Developer platform | 13 | 13 | 22s |
-| 07 SRE lab | 10 | 10 | 44s |
-| 08 DR autopilot | 16 | 16 | 1m 15s |
+| 01 Secure CI/CD | 13 | 12 | 2m 03s |
+| 02 AWS platform (Terraform) | 21 | 20 | 37s |
+| 03 Kubernetes GitOps | 13 | 12 | 26s |
+| 04 Observability | 8 | 8 | 14s |
+| 05 AI reliability | 16 | 16 | 1m 15s |
+| 06 Developer platform | 14 | 14 | 22s |
+| 07 SRE lab | 11 | 11 | 44s |
+| 08 DR autopilot | 19 | 19 | 1m 15s |
 
-Measured on 2026-11-28 from the GitHub Actions API: completed (passed or failed) runs on `main`, duration from run
+Measured on 2026-11-30 from the GitHub Actions API: completed (passed or failed) runs on `main`, duration from run
 start to last update, typical = median of the passing runs. Cancelled runs are not counted. Pipelines only run when
-their own folder changes. Ninety-nine runs, ninety-seven passed. The two failures: pipeline 01's first run on
-2026-10-26, the Trivy gate catching fixable HIGH findings (described in project 1), and pipeline 02 on 2026-11-23, when
-its TFLint step could not download its plugin because GitHub rate-limited the anonymous request (that step now
-authenticates). The latest run of every pipeline passes.
+their own folder changes. One hundred and fifteen runs, one hundred and twelve passed. The three failures:
+- pipeline 01's first run on 2026-10-26, the Trivy gate catching fixable HIGH findings (described in project 1);
+- pipeline 02 on 2026-11-23, when its TFLint step could not download its plugin because GitHub rate-limited the
+  anonymous request (that step now authenticates);
+- pipeline 03 on 2026-11-30, the first manual `promote` run: it verified the signature and pinned the image digest, then
+  could not open its pull request because the repository setting that lets Actions create pull requests is off.
 
-**Terraform on AWS:** applied and running in Fut In's AWS account, adjusted to what the product needs today
+The latest run of every pipeline passes.
+
+### Terraform on AWS
+
+Applied and running in Fut In's AWS account, adjusted to what the product needs today
 ([section 4](#4--applied-fut-in-private-product-deployed)). From 02: the VPC module (with NAT and flow logs made
 optional), the state bucket and OIDC bootstrap and the keyless deploy role, with every push to `dev` deployed through
 them; one server takes the place of the ECS service and multi-AZ layout until the written scale-up conditions are met.
 From 08: the restore-and-verify backups, the S3 copy and its alarm, and the restore drill, run on the server as shell
 scripts. 05's and 06's Terraform is next, planned for Fut In once it reaches 5,000 users.
 
-**Not proven anywhere yet in these eight components:** an Argo CD
-sync on a real cluster, Grafana rendering the dashboard, the Docker Compose stacks, and `cosign verify` against the
-published image. Signing is proven (the `publish` job of 01 passes on `main`); verification is wired into 03's
-`promote` job, which only runs when started by hand and has never been run.
+### Not proven anywhere yet in these eight components
+
+An Argo CD sync on a persistent cluster (a sync, self-heal and a running pod on a throwaway kind cluster run in CI) and the
+manual `promote` job of 03 end to end: it ran once on `main` (verified the signature and wrote the image digest into the dev
+overlay), but could not open its own pull request because the repository setting that lets Actions create pull requests is
+off, so I opened that one by hand (#106, merged after the kind job passed with that digest). Signing is proven (the `publish`
+job of 01 passes on `main`), and so is verification: 03's `verify-published-image` job runs `cosign verify` against the
+newest image 01 published on `main`.
 [`projects/00-start-here/docs/PORTFOLIO-GUIDE.md`](projects/00-start-here/docs/PORTFOLIO-GUIDE.md) is the plan
 for turning each of those into evidence.
 
@@ -222,11 +239,11 @@ lint rule worth suppressing on purpose, and a hardening pass Dependabot nearly r
 ## Repository layout
 
 The eight folders under `projects/` are the engineering record — one per component, each self-contained.
-`showcase/` is the reading view that groups them into the three projects above.
+`showcase/` is the reading view that groups them into the three projects above, plus the applied Fut In page.
 
 ```
 devops-portfolio/
-├── showcase/                           the three projects, as a reader meets them
+├── showcase/                           the three projects and Fut In, as a reader meets them
 ├── projects/
 │   ├── 00-start-here/                  detailed index, end-to-end diagram, evidence plan
 │   ├── 01-secure-cicd-pipeline/        release-tracker service, Dockerfile, scan, SBOM, signing
@@ -252,9 +269,11 @@ GitHub only runs workflows from the repository root, so each pipeline lives in
 | work branches | Short-lived, one per change. Tests, linting, security scans and integration checks run on every push and pull request, and Dependabot opens its update PRs against `main`. |
 
 Flow: work branch → pull request into `main` → checks pass → squash merge. There is no `staging` branch here.
-In this repository the Terraform apply stays a manual, reviewer-gated workflow run, because nothing here is meant to
-stay running. Automated deployment to AWS runs in [Fut In](#4--applied-fut-in-private-product-deployed), where
-every push to `dev` is built, scanned and deployed over OIDC and SSM after all checks pass.
+Branch protection is not switched on for `main` yet, so "every change goes through a pull request" is how I work, not a
+rule GitHub enforces. In this repository the Terraform apply stays a manual, reviewer-gated workflow run, because nothing
+here is meant to stay running. Automated deployment to AWS runs in
+[Fut In](#4--applied-fut-in-private-product-deployed), where every push to `dev` is built, scanned and deployed over OIDC
+and SSM after all checks pass.
 
 Run every offline check for all projects:
 

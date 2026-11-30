@@ -5,7 +5,7 @@ name: 00 - Supply chain guard
 # landed; this makes that impossible to merge by accident.
 on:
   push:
-    branches: [main, staging]
+    branches: [main]
     paths:
       - ".github/workflows/**"
       - "**/requirements*.txt"

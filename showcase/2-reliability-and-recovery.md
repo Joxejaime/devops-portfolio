@@ -50,11 +50,13 @@ that was refused and escalated rather than restored.
 
 ## Proven
 
-All three workflows run on GitHub and pass: 46 tests plus an image build and HIGH/CRITICAL scan for 05;
-34 tests including live chaos experiments against the running demo service, plus `promtool check rules`, for
-07; and lint, playbook validation and the 92-test real-PostgreSQL suite for 08 (91 pass, 1 skipped in CI). CI also runs 08's three
-recovery drills end to end on every change and keeps their postmortem drafts as build artifacts. The 05
-provider-outage drill is the one result produced locally, and its evidence is committed.
+All three workflows run on GitHub and pass: 46 tests, an image build and HIGH/CRITICAL scan, and a compose-stack
+provider-outage drill for 05; 34 tests including live chaos experiments against the running demo service, plus
+`promtool check rules`, for 07; and lint, playbook validation and the 92-test real-PostgreSQL suite for 08 (91 pass, 1
+skipped in CI). CI also runs 08's three recovery drills end to end on every change and keeps their postmortem drafts as
+build artifacts. In 05's CI drill the primary provider fails every call, all requests are still answered through the
+fallback, `PrimaryProviderCircuitOpen` fires 65 s after the fault and resolves after recovery. The 180-request run quoted
+above was the first, local run, and its evidence is committed.
 
 **On AWS:** 08 runs in [Fut In](../README.md#4--applied-fut-in-private-product-deployed)'s AWS account, adjusted to one server: the restore-and-verify backups run as shell
 scripts every night, upload to S3 and raise a CloudWatch alarm if no verified backup arrives for 26 hours, and a

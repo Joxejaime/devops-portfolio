@@ -6,7 +6,7 @@ on:
       - "projects/03-k8s-gitops/**"
       - ".github/workflows/03-k8s-gitops.yml"
   push:
-    branches: [main, staging]
+    branches: [main]
     paths:
       - "projects/03-k8s-gitops/**"
       - ".github/workflows/03-k8s-gitops.yml"
@@ -85,6 +85,167 @@ jobs:
           python-version: "3.13"
       - run: python -m pip install pyyaml==6.0.3
       - run: python -m unittest "${K8S_DIR}/scripts/test_policy_check.py" -v
+
+  argocd-sync:
+    name: Argo CD sync on a kind cluster
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: read # pulling the image the overlay names, once the overlay pins a published digest
+    env:
+      ARGOCD_VERSION: v2.14.2 # pinned: the install manifest is fetched by tag
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Create a throwaway cluster (kind is preinstalled on the runner image)
+        run: |
+          # Kubernetes 1.31, the version the manifests are validated against. The runner's default kind node is
+          # newer, and Argo CD ${ARGOCD_VERSION} cannot diff a Deployment whose status has fields (terminatingReplicas)
+          # that its bundled schema does not know, so the application never left "Unknown".
+          kind create cluster --name gitops --image kindest/node:v1.31.4 --wait 180s
+          kubectl version
+      - name: Put the image the dev overlay names into the cluster
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image=$(kubectl kustomize "${K8S_DIR}/k8s/overlays/dev" | awk '/image:/ {print $2; exit}')
+          echo "overlay image: $image"
+          if [[ "$image" == *@sha256:* ]]; then
+            # The overlay pins a published, signed digest. A digest reference only resolves on the
+            # node under its registry digest, so the node itself pulls it (docker save/kind load
+            # would store the image without that name).
+            echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+            docker pull "$image"
+            docker exec gitops-control-plane ctr -n k8s.io images pull --user "$GITHUB_ACTOR:$GH_TOKEN" "$image"
+          else
+            # Placeholder tag: build the real application image from project 01 under that name.
+            docker build --build-arg APP_VERSION=ci -t "$image" projects/01-secure-cicd-pipeline
+            kind load docker-image "$image" --name gitops
+          fi
+      - name: Install metrics-server (so the HPA can read CPU)
+        run: |
+          kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.7.2/components.yaml
+          # kind's kubelets use self-signed certificates.
+          kubectl -n kube-system patch deployment metrics-server --type=json \
+            -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+          kubectl -n kube-system rollout status deployment/metrics-server --timeout=180s
+      - name: Install Argo CD ${{ env.ARGOCD_VERSION }}
+        run: |
+          kubectl create namespace argocd
+          # Server-side apply: the Argo CD CRDs are too large for client-side apply annotations.
+          kubectl apply --server-side --force-conflicts -n argocd \
+            -f "https://raw.githubusercontent.com/argoproj/argo-cd/${ARGOCD_VERSION}/manifests/install.yaml"
+          kubectl -n argocd rollout status statefulset/argocd-application-controller --timeout=300s
+          kubectl -n argocd rollout status deployment/argocd-repo-server --timeout=300s
+          kubectl -n argocd rollout status deployment/argocd-server --timeout=300s
+      - name: Register the project and the dev application, pointed at the commit under test
+        env:
+          REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          cd "${K8S_DIR}/argocd"
+          kubectl apply -f project.yaml
+          # The committed manifest follows `main`; for this check it follows the exact commit being tested.
+          sed "s|targetRevision: main|targetRevision: ${REVISION}|" application-dev.yaml | kubectl apply -f -
+      - name: Wait for the application to be Synced
+        run: |
+          for i in $(seq 1 60); do
+            sync=$(kubectl -n argocd get application release-tracker-dev -o jsonpath='{.status.sync.status}' 2>/dev/null || true)
+            echo "attempt $i: sync=${sync:-unknown}"
+            [ "$sync" = "Synced" ] && exit 0
+            sleep 5
+          done
+          kubectl -n argocd describe application release-tracker-dev || true
+          kubectl -n argocd logs statefulset/argocd-application-controller --tail=80 || true
+          exit 1
+      - name: Check what Argo CD created
+        run: |
+          kubectl -n release-tracker-dev get deployment,service,hpa,pdb,networkpolicy,ingress,serviceaccount
+          for kind in deployment/release-tracker service/release-tracker hpa/release-tracker \
+                      pdb/release-tracker networkpolicy/default-deny-all networkpolicy/allow-ingress-and-metrics; do
+            kubectl -n release-tracker-dev get "$kind" > /dev/null
+          done
+      - name: Self-heal, delete a resource and watch Argo CD recreate it
+        run: |
+          before=$(kubectl -n release-tracker-dev get networkpolicy default-deny-all -o jsonpath='{.metadata.uid}')
+          kubectl -n release-tracker-dev delete networkpolicy default-deny-all
+          for i in $(seq 1 36); do
+            after=$(kubectl -n release-tracker-dev get networkpolicy default-deny-all -o jsonpath='{.metadata.uid}' 2>/dev/null || true)
+            if [ -n "$after" ] && [ "$after" != "$before" ]; then
+              echo "recreated: uid $before -> $after"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Argo CD did not recreate the deleted NetworkPolicy"
+          exit 1
+      - name: Pods become Ready and every workload resource turns Healthy
+        run: |
+          kubectl -n release-tracker-dev rollout status deployment/release-tracker --timeout=240s
+          for i in $(seq 1 36); do
+            # The Ingress stays "Progressing" forever on this cluster: Argo CD waits for a load balancer address
+            # and there is no ingress controller. Everything else must be Healthy (or have no health state).
+            bad=$(kubectl -n argocd get application release-tracker-dev -o json \
+              | jq -r '.status.resources[] | select(.kind != "Ingress") | select(.health.status != null and .health.status != "Healthy") | "\(.kind)/\(.name)=\(.health.status)"')
+            cpu=$(kubectl -n release-tracker-dev get hpa release-tracker -o jsonpath='{.status.currentMetrics[0].resource.current.averageUtilization}' 2>/dev/null || true)
+            echo "attempt $i: not-healthy=[${bad:-none}] hpa_cpu=${cpu:-none}"
+            if [ -z "$bad" ] && [ -n "$cpu" ]; then
+              kubectl -n argocd get application release-tracker-dev -o json \
+                | jq -r '.status.resources[] | select(.kind == "Ingress") | "Ingress/\(.name) health: \(.health.status) (expected: no controller)"'
+              exit 0
+            fi
+            sleep 5
+          done
+          kubectl -n argocd describe application release-tracker-dev || true
+          kubectl -n release-tracker-dev describe hpa release-tracker || true
+          exit 1
+      - name: Record the result
+        if: always()
+        run: |
+          {
+            echo "### Argo CD ${ARGOCD_VERSION} on kind"
+            echo
+            echo '```'
+            kubectl -n argocd get applications.argoproj.io -o wide || true
+            echo
+            kubectl -n release-tracker-dev get all,networkpolicy,pdb,ingress 2>&1 || true
+            echo '```'
+            echo
+            echo "The pod runs the real application image and the HPA reads CPU from metrics-server. This cluster has no ingress controller, so the Ingress object exists but receives no traffic."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  verify-published-image:
+    name: Verify the signature of the published image (cosign)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read   # find the latest successful publish run
+      packages: read  # cosign reads the signature from GHCR
+    steps:
+      - uses: sigstore/cosign-installer@7e8b541eb2e61bf99390e1afd4be13a184e9ebc5 # v3.10.1
+      - name: Verify the newest image published by workflow 01 on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/01-secure-cicd.yml/runs?branch=main&status=success&event=push&per_page=1" \
+            --jq '.workflow_runs[0].head_sha')
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "no successful publish run found"; exit 1; }
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/release-tracker"
+          echo "$GH_TOKEN" | cosign login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          result=$(cosign verify "${image}:sha-${sha}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/01-secure-cicd.yml@refs/heads/main")
+          digest=$(jq -r '.[0].critical.image."docker-manifest-digest"' <<<"$result")
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "could not read a digest from the verified signature"; exit 1; }
+          {
+            echo "### cosign verify"
+            echo
+            echo "- image: \`${image}:sha-${sha}\`"
+            echo "- digest: \`${digest}\`"
+            echo "- signed keyless by \`01-secure-cicd.yml@refs/heads/main\` through GitHub's OIDC issuer"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
   promote:
     name: Open promotion PR

@@ -59,15 +59,18 @@ Each project README ends with a **Verification status** table separating what wa
 The CI workflows for all eight components run on GitHub and their latest runs pass. Between them they cover lint and tests for every project, the
 image build with a Trivy gate and an SBOM, GHCR publish with a keyless cosign signature and provenance,
 `terraform validate` with TFLint and Checkov, kubeconform and policy checks on rendered manifests, and promtool
-rule unit tests. Two results were produced by running things locally rather than in CI: the end-to-end alert
-run in project 04 and the provider-outage drill in project 05, both recorded in their evidence files.
+rule unit tests. Project 04's end-to-end alert run and project 05's provider-outage drill first ran locally (recorded in
+their evidence files) and now run in CI on a Compose stack: a real injected fault fires the alert, and in 04 it reaches the
+pager route.
 
-**Applied on AWS:** 02's Terraform (VPC module, state and OIDC bootstrap, keyless deploy role) and 08's backup and
-restore practices run in [Fut In](../../README.md#4--applied-fut-in-private-product-deployed)'s AWS account, adjusted to what the product needs today. 05's and 06's Terraform is
-planned for Fut In once it reaches 5,000 users.
+**Applied on AWS:** 02's Terraform (VPC module, state and OIDC bootstrap, keyless deploy role), 08's backup and
+restore practices and 04's SLO method (request counts and six burn-rate alarms in CloudWatch) run in
+[Fut In](../../README.md#4--applied-fut-in-private-product-deployed)'s AWS account, adjusted to what the product needs today.
+On 2026-11-30 an outage drill and a read load test also ran on that server. 05's and 06's Terraform is planned for Fut In
+once it reaches 5,000 users.
 
-**Still unproven anywhere:** an Argo CD sync on a real cluster,
-Grafana rendering the dashboard, the Docker Compose stacks, and `cosign verify` against the published image.
+**Still unproven anywhere:** an Argo CD sync on a persistent cluster (CI now syncs the dev application on a throwaway kind cluster),
+and 03's manual `promote` job end to end (it ran once: signature verified and digest pinned, but opening the pull request needs the repository setting "Allow GitHub Actions to create and approve pull requests", which is off; the PR was opened by hand).
 Anything marked "Not run" in a project table has not been executed.
 
 Run every offline check, from the repository root:

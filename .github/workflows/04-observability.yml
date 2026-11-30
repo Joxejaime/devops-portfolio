@@ -2,7 +2,7 @@ name: 04 - Observability and SLOs
 
 on:
   push:
-    branches: [main, staging]
+    branches: [main]
     paths:
       - "projects/04-observability-slo/**"
       - ".github/workflows/04-observability.yml"
@@ -59,3 +59,31 @@ jobs:
       - name: Validate compose file
         working-directory: ${{ env.OBS_DIR }}
         run: docker compose config -q
+
+  stack:
+    name: Compose stack, Grafana dashboard and a live alert
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Start the stack
+        working-directory: ${{ env.OBS_DIR }}
+        run: |
+          password=$(openssl rand -hex 16)
+          echo "::add-mask::$password"
+          echo "GRAFANA_ADMIN_PASSWORD=$password" >> "$GITHUB_ENV"
+          GRAFANA_ADMIN_PASSWORD="$password" docker compose up -d --build
+          docker compose ps
+      - name: Drill - dashboard renders, a real fault fires the burn-rate alert, the pager route receives it
+        working-directory: ${{ env.OBS_DIR }}
+        run: python3 -I scripts/stack_drill.py
+      - name: Container logs on failure
+        if: failure()
+        working-directory: ${{ env.OBS_DIR }}
+        run: docker compose logs --no-color --tail=120
+      - name: Tear down
+        if: always()
+        working-directory: ${{ env.OBS_DIR }}
+        run: docker compose down -v
