@@ -4,7 +4,7 @@
 The .mmd files are the source of truth. Each starts with two comment lines:
     %% title: ...
     %% caption: ...
-Optional arguments: project names to rebuild (default: all). Requires mermaid-cli (`mmdc`). Set MMDC_PUPPETEER_CONFIG to a puppeteer JSON config if the
+Optional arguments: project names to rebuild (default: all). Needs --overwrite-svgs (re-renders the SVGs) or --md-only. Requires mermaid-cli (`mmdc`). Set MMDC_PUPPETEER_CONFIG to a puppeteer JSON config if the
 default browser lookup fails (for example {"executablePath": "...", "args": ["--no-sandbox"]}).
 """
 
@@ -52,6 +52,14 @@ def render(src: Path, dst: Path) -> None:
 
 def main() -> int:
     only_md = "--md-only" in sys.argv
+    if not only_md and "--overwrite-svgs" not in sys.argv:
+        print(
+            "Refusing to run: this re-renders every .svg from its older Mermaid source and would replace the\n"
+            "redrawn diagrams. Pass --overwrite-svgs if that is what you want, or --md-only to rewrite only the\n"
+            "schematics READMEs.",
+            file=sys.stderr,
+        )
+        return 2
     only = {a for a in sys.argv[1:] if not a.startswith("--")}  # optional: project names to rebuild
     for folder in sorted(ROOT.glob("projects/*/docs/schematics")):
         sources = sorted(folder.glob("*.mmd"))
@@ -64,7 +72,7 @@ def main() -> int:
             f"# Schematics: {project}",
             "",
             "Diagrams are Mermaid, so GitHub renders them inline below. Each also has a rendered `.svg` next to its",
-            "`.mmd` source. Edit the `.mmd` file, then run `python3 scripts/build_schematics.py` from the repository root.",
+            "`.mmd` source. The current `.svg` files were redrawn by hand and are the ones to keep; `python3 scripts/build_schematics.py --overwrite-svgs` would replace them with the Mermaid look.",
             "",
         ]
         for src in sources:
