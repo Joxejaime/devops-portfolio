@@ -98,7 +98,10 @@ jobs:
           persist-credentials: false
       - name: Create a throwaway cluster (kind is preinstalled on the runner image)
         run: |
-          kind create cluster --name gitops --wait 180s
+          # Kubernetes 1.31, the version the manifests are validated against. The runner's default kind node is
+          # newer, and Argo CD ${ARGOCD_VERSION} cannot diff a Deployment whose status has fields (terminatingReplicas)
+          # that its bundled schema does not know, so the application never left "Unknown".
+          kind create cluster --name gitops --image kindest/node:v1.31.4 --wait 180s
           kubectl version
       - name: Install Argo CD ${{ env.ARGOCD_VERSION }}
         run: |
