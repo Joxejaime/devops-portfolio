@@ -21,7 +21,7 @@ runs live on AWS using several of them.
 | **Alerts tested like code** | Burn-rate alerts are generated from one SLO file. CI injects 50% errors into a real Prometheus stack: the alert fires 180 s later and reaches the pager route. The same method runs on Fut In, where six burn-rate alarms are deployed (none has fired; real traffic is still too low) | [04](projects/04-observability-slo) |
 | **Keyless AWS delivery** | OIDC instead of stored keys, one role per environment, a plan on every push and a manual apply inside a GitHub Environment. Applied to a real AWS account. The first apply and the first deploy each failed on something `validate` cannot see; both fixes are written up | [02](projects/02-aws-terraform-platform) |
 | **Backups that are checked** | Every nightly backup is restored into a scratch database and verified before it is uploaded: 7 of 7 nights in the last week. A restore drill from the S3 copy passed on the server | [08](projects/08-disaster-recovery-autopilot) |
-| **Gates that stop things** | The Trivy gate failed its first real run on four fixable HIGH CVEs. The fix was removing the package installers, not suppressing the finding. 115 CI runs on `main`, 112 passed, and each of the 3 failures is explained | [01](projects/01-secure-cicd-pipeline) |
+| **Gates that stop things** | The Trivy gate failed its first real run on four fixable HIGH CVEs. The fix was removing the package installers, not suppressing the finding. 133 CI runs on `main`, 130 passed, and each of the 3 failures is explained | [01](projects/01-secure-cicd-pipeline) |
 
 **Not proven yet**, in the same plain terms: no real incident has happened; an Argo CD sync on a persistent cluster
 (it runs on a throwaway kind cluster in CI); production on AWS (written in Terraform, deliberately switched off until the
@@ -190,18 +190,18 @@ Live status of all eight pipelines:
 
 | Pipeline | Runs | Passed | Typical duration |
 |---|---|---|---|
-| 01 Secure CI/CD | 13 | 12 | 2m 03s |
-| 02 AWS platform (Terraform) | 21 | 20 | 37s |
-| 03 Kubernetes GitOps | 13 | 12 | 26s |
-| 04 Observability | 8 | 8 | 14s |
-| 05 AI reliability | 16 | 16 | 1m 15s |
-| 06 Developer platform | 14 | 14 | 22s |
-| 07 SRE lab | 11 | 11 | 44s |
-| 08 DR autopilot | 19 | 19 | 1m 15s |
+| 01 Secure CI/CD | 15 | 14 | 2m 03s |
+| 02 AWS platform (Terraform) | 23 | 22 | 37s |
+| 03 Kubernetes GitOps | 15 | 14 | 27s |
+| 04 Observability | 11 | 11 | 16s |
+| 05 AI reliability | 18 | 18 | 1m 16s |
+| 06 Developer platform | 16 | 16 | 21s |
+| 07 SRE lab | 13 | 13 | 44s |
+| 08 DR autopilot | 22 | 22 | 1m 14s |
 
-Measured on 2026-11-30 from the GitHub Actions API: completed (passed or failed) runs on `main`, duration from run
+Measured on 2026-12-09 from the GitHub Actions API: completed (passed or failed) runs on `main`, duration from run
 start to last update, typical = median of the passing runs. Cancelled runs are not counted. Pipelines only run when
-their own folder changes. One hundred and fifteen runs, one hundred and twelve passed. The three failures:
+their own folder changes. One hundred and thirty-three runs, one hundred and thirty passed. The three failures:
 - pipeline 01's first run on 2026-10-26, the Trivy gate catching fixable HIGH findings (described in project 1);
 - pipeline 02 on 2026-11-23, when its TFLint step could not download its plugin because GitHub rate-limited the
   anonymous request (that step now authenticates);
