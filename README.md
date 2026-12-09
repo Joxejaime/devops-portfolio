@@ -107,7 +107,8 @@ architecture, the decisions and the evidence are public.
 | Cost | About $0.46 a day, covered by AWS credits |
 | Outage drill, 2026-11-30 | Alarm fired after 8 min 6 s; site back about 5 s after the API was restarted |
 | Load test, 2026-11-30 | About 113,000 requests, 0 errors, p99 25 ms (cheap read routes only) |
-| Tests | 330 API and 208 mobile, CI green on `dev` on 2026-11-30 |
+| Tests | 345 API and 218 mobile, CI green on `dev` on 2026-12-08 |
+| Pen test, 2026-12-08 (production stack on a development PC, not AWS) | 119 of 119 attacks blocked (sign-in, access between groups, injection, uploads, races, exposure), 0 server errors |
 
 **Not yet proven:** request-level numbers from real users, an alert for a real outage, a deploy from `main`, and the
 app on real devices.
