@@ -106,6 +106,9 @@ attempt was discarded because it never connected (the script did not send the TL
 - When `main` first received the whole history, gitleaks flagged a made-up string in a test (a sample secret used to
   check that production accepts strong secrets). I added an ignore entry for that one finding, with the reason written
   next to it, instead of switching the scan off.
+- A security audit on 2026-12-08 found a race the tests had missed: two group handovers sent at the same moment
+  left a group with two owners in 29 of 30 runs. The handover now checks the owner again inside the locked transaction
+  (1 owner in 30 of 30 runs), and a test sends two at once.
 
 ## Not yet proven
 
