@@ -10,7 +10,7 @@ covered by unit tests that replay synthetic traffic. It covers metrics and alert
 |---|---|
 | A real fault against a live stack | **Runs in CI on every change.** CI builds the Compose stack, injects 50% errors, `AvailabilityFastBurn` fires in Prometheus 180 s later and reaches the Alertmanager pager route in the webhook sink after 190 s |
 | Alert rules | Generated from one file with a drift check, and 8 `promtool test rules` scenarios replay synthetic traffic |
-| The SLO method on a real product | **Running in Fut In** (private repository), with CloudWatch instead of Prometheus: since 2026-11-30 its request counts are sent every minute and six burn-rate alarms watch them. They are deployed and evaluating, and have not fired because real traffic is too low |
+| The SLO method on a real product | **Running in Fut In** (private repository), with CloudWatch instead of Prometheus: since 2026-11-30 its request counts are sent every minute and six burn-rate alarms watch them. They are deployed and evaluating, and have not fired: the first full week (to 2026-12-07) had 797 requests, 0 server errors and 97.5% under 250 ms, too little traffic to test them |
 | Alertmanager inhibition (a page suppresses duplicate tickets) | Configured and validated with `amtool`; its behaviour is not tested |
 | Logs, tracing | Not covered |
 

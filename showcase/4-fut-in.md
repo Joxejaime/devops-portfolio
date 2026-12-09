@@ -23,27 +23,27 @@ architecture and the decisions are public here, and the source is available on r
 
 ## Measured on AWS
 
-CloudWatch, Route 53 and Cost Explorer, 7 days to 2026-11-29 (the day of the drill below is left out so it does not
-distort the week), with test users on the app:
+CloudWatch, Route 53 and Cost Explorer, 7 days to 2026-12-07, with test users on the app:
 
 | Measure | Result |
 |---|---|
 | Uptime (Route 53 HTTPS check on `/health`, 16 locations) | 100% healthy for all 7 days |
-| Host CPU (`t3.micro`) | 1.9% average, 16.8% peak |
+| Host CPU (`t3.micro`) | 3.4% average, 24.0% peak |
 | CPU credits | Full at about 288 the whole week, so the burstable host never ran short |
 | Instance and system status checks | 0 failures |
-| CloudWatch alarms | All 11 OK on 2026-11-30: the 5 host and service alarms (app down, backup missing, CPU credits, instance check, system check) and the 6 error-budget burn alarms |
+| Requests (the API's own counts in CloudWatch) | 797 requests, 0 server errors (5xx), 20 slower than 250 ms: 97.5% under 250 ms against a 95% target |
+| CloudWatch alarms | All 11 OK on 2026-12-08: the 5 host and service alarms (app down, backup missing, CPU credits, instance check, system check) and the 6 error-budget burn alarms |
 | Nightly backups | Verified and uploaded 7 nights out of 7 (each restored and checked before upload) |
-| Cost | $8.83 of usage from 2026-11-11 to 2026-11-29, about $0.46 a day (EC2, its public IPv4 address, EBS, Route 53 and the probe), all covered by AWS credits; $0 paid against the $20 budget |
+| Cost | $12.75 of usage from 2026-11-11 to 2026-12-07, about $0.47 a day ($3.43 in the last 7 days) (EC2, its public IPv4 address, EBS, Route 53 and the probe), all covered by AWS credits; $0 paid against the $20 budget |
 
-Closed-test usage, counted in the database on 2026-11-28: 21 accounts, 13 of them joined in the last 7 days; 10 groups;
-18 matches, 6 in the last 7 days; 55 sign-ups and 13 guest places. In the 7 days to 2026-11-28 there were 0 error-level
-log lines.
+Closed-test usage, counted in the database on 2026-12-08 without the demo group and its 12 fictional players: 9 accounts,
+5 groups, 7 matches, 13 sign-ups and 15 guest places. (The 2026-11-28 count of 21 accounts included those 12 demo
+players.)
 
-These are host, uptime and database numbers. Since 2026-11-30 the API's request counts (requests, 5xx responses and
+Since 2026-11-30 the API's request counts (requests, 5xx responses and
 responses slower than 250 ms) are also sent to CloudWatch every minute, and six burn-rate alarms watch them; the endpoint
-itself stays off the internet. The only traffic recorded so far is my own tests, so no request-level numbers from real
-users are published yet.
+itself stays off the internet. The first full week of them is in the table above; at about 110 requests a day it is too
+little traffic to judge the SLOs.
 
 ## The drill on 2026-11-30
 
@@ -112,8 +112,8 @@ attempt was discarded because it never connected (the script did not send the TL
 
 ## Not yet proven
 
-- **Request-level numbers from real users** (requests, error rate, latency): collection started on 2026-11-30, and the only
-  traffic so far is my own tests.
+- **Request-level numbers at real scale.** The closed test sent 797 requests in the week to 2026-12-07, with 0 errors,
+  which is too little to judge the SLOs or the burn-rate alarms.
 - **A real outage.** The `app-down` alarm exists since 2026-11-28 and fired in the drill above, never for a real outage. It is
   built on an in-region probe because the Route 53 health check's alarm would have to live in us-east-1, which my
   organization's region policy blocks.
@@ -164,8 +164,8 @@ attempt was discarded because it never connected (the script did not send the TL
 ## The cost decision
 
 One server at about $14 a month (including the uptime check) instead of ECS, a load balancer and a NAT gateway at
-$40–50+ before there are users. Measured since the server started on 2026-11-11: a steady $0.46 a day, which is $14 a
-month, so the estimate held. It is a deliberate first-deployment choice, scaled up once real users need the capacity:
+$40–50+ before there are users. Measured since the server started on 2026-11-11: a steady $0.47 a day (to 2026-12-07), which is
+about $14 a month, so the estimate held. It is a deliberate first-deployment choice, scaled up once real users need the capacity:
 the image, settings and backups carry over unchanged when traffic justifies moving to ECS and RDS, and the conditions for
 that move are written down in advance. A $20 monthly budget and a cost anomaly monitor, both in Terraform, email me before
 spend drifts.

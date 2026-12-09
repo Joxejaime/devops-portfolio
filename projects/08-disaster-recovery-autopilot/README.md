@@ -155,7 +155,7 @@ is what the RPO check reads.
 to one server as shell scripts. The nightly job is installed on the live instance by cron (03:15 UTC): it backs up the database, restores each
 backup into a scratch database, checks it, and writes a manifest with a checksum and exact row counts; it refuses to
 back up live data that fails its integrity checks, and `restore.sh` runs a drill before replacing anything. It has run and been
-verified on the instance every night from 2026-11-12 (03:15 UTC; 18 of 18 backups with a manifest through 2026-11-29; the first scheduled backup, on 2026-11-11, predates the manifest and is not counted). CI also proves on every push that a damaged backup is refused and broken live data is not backed up. There are also runbooks per alarm, written RPO and RTO, and a
+verified on the instance every night from 2026-11-12 (03:15 UTC; 26 of 26 backups with a manifest through 2026-12-07; the first scheduled backup, on 2026-11-11, predates the manifest and is not counted). CI also proves on every push that a damaged backup is refused and broken live data is not backed up. There are also runbooks per alarm, written RPO and RTO, and a
 postmortem template. Done on the instance on 2026-11-11: a drill from the S3 copy (passed) and an alarm when no verified backup reaches S3 for 26 hours.
 `drpilot`'s logic runs there as those shell scripts rather than as the Python service, and no real incident has occurred, so there is still no postmortem written
 from one.
