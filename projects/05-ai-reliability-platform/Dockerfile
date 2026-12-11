@@ -10,11 +10,11 @@ FROM python:3.13-slim AS prepare
 # inside them (urllib3, msgpack). ensurepip goes too, since its bundled pip wheel carries the same
 # libraries and Trivy scans inside wheels.
 # Debian security fixes land in the archive before the python:3.13-slim image is rebuilt. Trivy gates
-# on fixable HIGH CVEs, so upgrade the libraries it flagged (zlib1g, then libzstd1) instead of waiting for
-# a new base tag. Only that package is touched; apt lists are removed so no cache lands in the image.
+# on fixable HIGH CVEs, so upgrade the libraries it flagged (zlib1g, libzstd1, then OpenSSL and glibc) instead of
+# waiting for a new base tag. Only those packages are touched; apt lists are removed so no cache lands in the image.
 # hadolint ignore=DL3008
 RUN apt-get update \
-    && apt-get install --yes --no-install-recommends --only-upgrade zlib1g libzstd1 \
+    && apt-get install --yes --no-install-recommends --only-upgrade zlib1g libzstd1 openssl libssl3t64 openssl-provider-legacy libc6 libc-bin \
     && rm -rf /var/lib/apt/lists/*
 
 RUN groupadd --system --gid 10001 app \
