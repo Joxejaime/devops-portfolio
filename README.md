@@ -4,6 +4,8 @@ DevOps and cloud engineer in Managua, Nicaragua, open to **remote roles across L
 Platform, and SRE where the job is reliability engineering rather than the pager alone).
 [Email](mailto:castilloajosejaime@gmail.com) · [GitHub](https://github.com/Joxejaime) · [LinkedIn](https://www.linkedin.com/in/jaime-castillo-araujo)
 
+I'm a part-time freelance DevOps and cloud consultant since 2023 and co-founder and technical lead of FutIn, which I built and run on AWS. I came from a tech support background, which is why I care about alerts worth waking someone for, runbooks that get used and recovery that has been tested. This repository says plainly what has been run and what has only been written; the [full About me](#about-me) is further down.
+
 **Three projects covering the path from a commit to a deployed service, staying up under failure, and
 recovering with evidence.** Built as eight self-contained components, each with its own tests, docs, diagrams and
 CI pipeline. All eight run on GitHub Actions and the latest run of each passes; the three failures in their history
