@@ -2,7 +2,7 @@
 
 **One service, `release-tracker`, followed from a commit to an on-call page.** It is built and signed by a
 pipeline that refuses to ship a vulnerable image. It is designed for a multi-AZ AWS platform deployed without stored
-cloud keys (the Terraform and OIDC deploy role are applied and running on AWS in [Fut In](../README.md#4--applied-fut-in-private-product-deployed)), reaches clusters only through reviewed pull requests, and is watched against
+cloud keys (the Terraform and OIDC deploy role are applied and running on AWS in [FutIn](../README.md#4--applied-futin-private-product-deployed)), reaches clusters only through reviewed pull requests, and is watched against
 error-budget SLOs.
 
 Built from [01](../projects/01-secure-cicd-pipeline) · [02](../projects/02-aws-terraform-platform) ·
@@ -16,7 +16,7 @@ All four workflows run on GitHub and pass.
 
 - **01** — lint, tests, hadolint, gitleaks, image build, container smoke test, Trivy gate, SBOM, GHCR publish by digest, cosign keyless signature, provenance attestation
 - **02** — `fmt`, module wiring check, `init` and `validate` for bootstrap, dev and prod, 7 `terraform test` runs on the network module (mocked provider), TFLint, Checkov with its first 21 findings triaged and each skip justified in the code
-- **02 on AWS** — applied and running in [Fut In](../README.md#4--applied-fut-in-private-product-deployed)'s AWS account, adjusted to what it needs today: the VPC module, the
+- **02 on AWS** — applied and running in [FutIn](../README.md#4--applied-futin-private-product-deployed)'s AWS account, adjusted to what it needs today: the VPC module, the
   state and OIDC bootstrap and the keyless deploy role, with every push to its `dev` branch deployed through them.
   One server takes the place of the ECS service and multi-AZ layout until its scale-up conditions are met
 - **03** — `kustomize build`, strict kubeconform validation, policy checks on both overlays, 15 policy tests, an Argo CD sync and self-heal with the published image on a throwaway kind cluster, and `cosign verify` of the image 01 published
@@ -25,7 +25,7 @@ All four workflows run on GitHub and pass.
 ## Not proven
 
 Argo CD has synced the dev application only on a throwaway kind cluster in CI, never on a persistent cluster. A real
-burn-rate alert fires only on the Compose stack in CI; on Fut In six burn-rate alarms are deployed but have never fired.
+burn-rate alert fires only on the Compose stack in CI; on FutIn six burn-rate alarms are deployed but have never fired.
 03's manual `promote` job has run once: it verified the signature and pinned the image digest, but its last step, opening
 the pull request, was blocked by a repository setting, so that PR was opened by hand and merged after CI passed with the
 digest.

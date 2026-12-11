@@ -8,11 +8,11 @@ applies only through a protected environment, authenticated with short-lived OID
 
 | Part | Status |
 |---|---|
-| Keyless OIDC roles (one plan role, one apply role per environment), state bucket bootstrap, VPC module | **Applied to a real AWS account** (adapted, in the private Fut In repository) and deployed through by GitHub Actions on every push to `dev`. Since 2026-11-28 its infrastructure changes also go through a plan-on-push, manual-apply pipeline in a GitHub Environment |
+| Keyless OIDC roles (one plan role, one apply role per environment), state bucket bootstrap, VPC module | **Applied to a real AWS account** (adapted, in the private FutIn repository) and deployed through by GitHub Actions on every push to `dev`. Since 2026-11-28 its infrastructure changes also go through a plan-on-push, manual-apply pipeline in a GitHub Environment |
 | Network module | 7 `terraform test` runs on GitHub against a mocked AWS provider (subnet maths, NAT count, input validation) |
 | Every module and environment | `fmt`, wiring check, `init` and `validate` for bootstrap, dev and prod, TFLint and Checkov on every change |
 | ECS Fargate service, ALB, autoscaling, multi-AZ and prod layout | **Written and validated only.** It has never been planned or applied against AWS, and the `ecs-service` module has no tests |
-| `terraform plan` and `apply` in this repository's CI | Skipped here: no AWS role is configured for this repository. They run in Fut In's account |
+| `terraform plan` and `apply` in this repository's CI | Skipped here: no AWS role is configured for this repository. They run in FutIn's account |
 
 ![AWS architecture](docs/schematics/02a-aws-architecture.svg)
 
@@ -74,8 +74,8 @@ afterwards. Check current AWS pricing before leaving anything running.
 | `fmt -check` (parses all HCL) | Run: pass. CI runs `terraform fmt -recursive -check -diff` on every change and it passes; an earlier local run used OpenTofu 1.10.6 on the same HCL. |
 | `scripts/check_wiring.py` (arguments match module variables, required vars supplied, outputs exist) | Run: pass; also proven to catch 4 injected mistakes |
 | GitHub Actions on the pull request: `terraform fmt`, wiring check, `terraform init` (no backend) + `validate` for `bootstrap`, `envs/dev` and `envs/prod`; 7 plan-level `terraform test` runs on `modules/network` against a mocked AWS provider (subnet maths, NAT count, input validation); TFLint; Checkov | **Run on GitHub with Terraform 1.13.0: pass.** (`required_version` is `>= 1.11.0`; an earlier run used OpenTofu 1.10.6 on the same HCL.) Validation checks syntax and provider schemas, not real AWS behaviour. Checkov's first 21 findings were triaged: each is skipped inline (`#checkov:skip=ID:reason`) with a written reason, and the scan stays report-only (`soft_fail`) until you decide to make it gate merges. |
-| `terraform plan` / `apply` in this repository's CI | **Skipped here**, because no AWS role is configured for this repository. Plan and apply run in Fut In's account (next row). |
-| Applied to a real AWS account (Fut In, private repository) | **Yes, adjusted to its needs, and running.** The network module (with NAT and flow logs made optional), the state-bucket and OIDC bootstrap and the OIDC deploy role were applied to a real AWS account and deployed through by GitHub Actions. The first apply failed on two provider details `validate` cannot see (a `for_each` keyed on a value known only after apply, and an apostrophe AWS rejects in a rule description), and the first deploy failed until the role trusted GitHub's repository-id form of the OIDC subject. One server takes the place of the ECS service and multi-AZ layout until the product's written scale-up conditions are met. |
+| `terraform plan` / `apply` in this repository's CI | **Skipped here**, because no AWS role is configured for this repository. Plan and apply run in FutIn's account (next row). |
+| Applied to a real AWS account (FutIn, private repository) | **Yes, adjusted to its needs, and running.** The network module (with NAT and flow logs made optional), the state-bucket and OIDC bootstrap and the OIDC deploy role were applied to a real AWS account and deployed through by GitHub Actions. The first apply failed on two provider details `validate` cannot see (a `for_each` keyed on a value known only after apply, and an apostrophe AWS rejects in a rule description), and the first deploy failed until the role trusted GitHub's repository-id form of the OIDC subject. One server takes the place of the ECS service and multi-AZ layout until the product's written scale-up conditions are met. |
 
 The AWS provider is pinned to `~> 5.80` here on purpose. A Dependabot bump to 6.70 failed this project's CI checks,
 so moving to 6.x is a planned migration. Project 05 already runs on 6.x and passes its own checks.

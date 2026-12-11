@@ -1,4 +1,4 @@
-# Fut In: a real product on AWS
+# FutIn: a real product on AWS
 
 *Part of the [portfolio](../README.md). The other three projects are listed in the [showcase index](README.md).*
 
@@ -6,18 +6,18 @@ Applied project 4: the portfolio's practices running a deployed product. This pa
 first: the measured numbers, the drill on the real server, what CI and the first deploy caught, and then what is not
 yet proven.
 
-**Fut In** (formerly Juega App) is a free iOS and Android app, with a web version that stays open until the store
+**FutIn** (formerly Juega App) is a free iOS and Android app, with a web version that stays open until the store
 release, that organizes pickup football matches: sign-ups, guest places for people without the app, teams balanced from
 past ratings and results, teammate ratings, goals and own goals, and monthly and yearly stats that players can share as
 cards. I co-founded it and own development and operations; my partner owns marketing and sales.
 
 It is **live and running** on an AWS EC2 instance that I created and configured myself, with Terraform adapted from
 component 02, and every push to `dev` is deployed to it by GitHub Actions. Test users are using it now (a closed test,
-not a public release). `dev` is the branch and environment that is deployed today; `main` is the production branch, and
-CI runs on both. The source is in a private repository because the app is headed to the App Store and Google Play; the
+not a public release). `dev` is the test environment, and `main` is production at https://futin.app (applied on 2026-12-10; it holds the closed test's accounts, copied from dev, and nobody signs in there
+until the store release); CI runs on both. The source is in a private repository because the app is headed to the App Store and Google Play; the
 architecture and the decisions are public here, and the source is available on request for hiring processes.
 
-![Fut In architecture: clients reach Caddy, the API and PostgreSQL on one EC2 host; GitHub Actions pushes to ECR through OIDC and deploys over SSM; nightly backups go to S3](schematics/4-pickup-football.svg)
+![FutIn architecture: clients reach Caddy, the API and PostgreSQL on one EC2 host; GitHub Actions pushes to ECR through OIDC and deploys over SSM; nightly backups go to S3](schematics/4-pickup-football.svg)
 
 <sub>Diagram source: [`4-pickup-football.mmd`](schematics/4-pickup-football.mmd)</sub>
 
@@ -110,6 +110,18 @@ attempt was discarded because it never connected (the script did not send the TL
   left a group with two owners in 29 of 30 runs. The handover now checks the owner again inside the locked transaction
   (1 owner in 30 of 30 runs), and a test sends two at once.
 
+- The first two deploys to production stopped at the backup that runs before every deploy. The script loaded the
+  server's settings file as shell code, and the sender address `FutIn <no-reply@futin.app>` (spaces, `<` and `>`) is a
+  syntax error there. The fix reads the file as plain text, and the CI stack drill now uses a sender like production's,
+  so the next one fails in CI and not in a deploy. The nightly backup and the metrics report load the file the same
+  way, so they had the same problem.
+- The second failure showed that the pre-deploy backup ran the old scripts already on the server, because the fixed ones
+  arrive with the deploy that runs after it. The deploy now unpacks the release's own backup scripts first.
+
+- The first count check after copying the closed test into production printed one table and then "ALL COUNTS MATCH".
+  A command inside the `while read` loop had consumed the rest of the counts file from standard input. The one-line
+  output gave it away; the check was rewritten to read the file on its own descriptor and then compared 13 of 13 tables.
+
 ## Not yet proven
 
 - **Request-level numbers at real scale.** The closed test sent 797 requests in the week to 2026-12-07, with 0 errors,
@@ -121,15 +133,17 @@ attempt was discarded because it never connected (the script did not send the TL
   has reached their thresholds.
 - **Sign-in and write load**, and the database and server-loss drills, on the real server. The API-stop drill and a read
   load test ran there; the rest ran on a development PC.
-- **A deploy from `main`.** Production is ready and wired into the pipeline but switched off until the store release, so
-  the job stays skipped.
+- **Production under real users.** Production has deployed from `main` since 2026-12-10 and holds the closed test's
+  data, copied from `dev` that day (9 accounts, 5 groups, 7 matches; the count of every table was compared, then a
+  verified backup). But nobody uses it yet: production's web serves only the home page and the legal pages and the phone
+  apps are not released, so the players are still on `dev` and the sign-ins have not been exercised there.
 - **The app on real iOS and Android devices.** Sign in with Google and Apple is tested only against locally signed test
   tokens, not the real providers, and the paid plans have not taken a real store purchase.
 
 ## What CI and the pipeline have proven
 
 - **CI**, green on `dev` on 2026-12-08 (`main` last passed on 2026-11-24 and is behind `dev`): API lint, typecheck and
-  345 tests; mobile typecheck, lint and 218 tests; hadolint; gitleaks; the Trivy image gate; a production-stack smoke
+  348 tests; mobile typecheck, lint and 218 tests; hadolint; gitleaks; the Trivy image gate; a production-stack smoke
   test; a database-encryption check; and backup drills that refuse a damaged backup and broken live data.
 - **Infrastructure workflow**, green on 2026-11-30: `terraform fmt`, a wiring check, `validate` for the bootstrap, dev and
   prod environments, TFLint, and Checkov with 0 failed checks (386 passed, 52 skipped, each skip with a written reason).
@@ -154,9 +168,9 @@ attempt was discarded because it never connected (the script did not send the TL
 | Data safety (from [08](../projects/08-disaster-recovery-autopilot)) | Database accepts encrypted connections only; each nightly backup is restored into a scratch database and checked when it is taken, and carries a SHA-256 and exact row counts; a backup of live data that fails its integrity checks is refused; `restore.sh` runs the drill before replacing anything |
 | Reliability practice (from [07](../projects/07-sre-reliability-lab)) | Three game days with hypotheses and measured results: crashes, a memory leak and spoofed addresses, then damaged backups and broken live data (both on a development PC), then the outage and load drill on the AWS server. Runbooks per alarm, written recovery targets and a postmortem template |
 | Application security | Rotating refresh tokens with reuse detection, login lockout per email and address (so one attacker cannot lock the owner out) with a cap across addresses, a default rate limit on every API route, row locks so a roster never overfills. A security audit and pen test on 2026-12-08, against the production stack on a development PC (not AWS): four findings fixed (a race that could leave a group with two owners, the lockout, the missing default limit, vulnerable packages), two accepted with reasons; afterwards 119 of 119 attacks blocked (sign-in, access between groups, injection, uploads, races, exposure), 0 server errors |
-| Release readiness | Production is ready to apply but not created, so it adds no cost: a second server like dev, demo mode refused, and a real domain, sender, moderators and alert email required before it starts. The app is renamed Fut In (store id `com.futin.app`) and a checklist for the store release is written. The app ships on the phone stores only; a server setting turns the web into the legal pages plus "open in Fut In" links on release day, while the dev server keeps the whole web app |
+| Release readiness | Production was applied on 2026-12-10 (about $14–15 a month): a second server like dev, demo mode refused, and a real domain (futin.app), sender, moderators and alert email required before it starts. The app is named FutIn (store id `com.futin.app`); the store checklist, listing texts, privacy answers and a first signed Android build are ready, and the store accounts are being verified. The app ships on the phone stores only: production's web shows a FutIn home page, the legal pages and "open in FutIn" links, while the dev server keeps the whole web app |
 | Match guests | Admins fill free places with numbered guests. Guests count toward capacity under the same row locks as sign-ups, play on teams with a neutral strength, and their goals count in the score. They live in their own table, so they never enter ratings, stats or rankings, and nothing changes after kickoff |
-| Paid plans | One optional personal plan, Fut In Plus (since 2026-12-06 it replaces the two earlier plans), is built into the API and app but not on sale. A RevenueCat webhook checks a shared secret in constant time, applies each event once by its id, and keeps a cancelled plan until it expires. A group counts as premium only while its owner or an admin holds Organizador. Tested with test events only; real store purchases are not wired yet |
+| Paid plans | One optional personal plan, FutIn Plus (since 2026-12-06 it replaces the two earlier plans), is built into the API and app but not on sale. A RevenueCat webhook checks a shared secret in constant time, applies each event once by its id, and keeps a cancelled plan until it expires. A group counts as premium only while its owner or an admin holds Organizador. Tested with test events only; real store purchases are not wired yet |
 | Fair teams | A pure function splits players by position, then spreads the strongest of each position so both teams end level on average strength. Strength comes from received ratings (this group first, then everywhere, recent matches weighted a little more) nudged by recent results. Measured over 400 simulated groups (not real matches yet): average gap between teams 0.19 points, against 1.27 without it. The randomizer is optional and admins can still change teams by hand |
 | Sign-in with Google and Apple | The API checks the provider's signature, issuer, audience, expiry and nonce, and keeps only the provider's stable id. A provider login links to an existing account only when that account's email was confirmed, so registering someone's address first cannot take the account over. Accounts without a password confirm deletion with the provider |
 | Privacy by design | Profile photos are small, stored in the database (so backups cover them) and visible only to people who share a group. Share cards are drawn on the phone and show only the player's own numbers; the predicted win chance used for balancing is never shown or returned |

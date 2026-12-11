@@ -151,7 +151,7 @@ is what the RPO check reads.
 | `drpilot serve` rejects unauthenticated webhooks and answers bad input with 400 (tests) | **Prometheus and Alertmanager:** CI syntax-checks the alert rules with `promtool check rules`; the Alertmanager snippet is checked structurally by merging it into 04's real file, and neither has run in a live Alertmanager |
 | Alert rules, playbooks and runbooks agree with each other and with 04's rule files (a test) | **Real incidents:** none exist, so no draft here describes one |
 
-**Deployed in a real product and verified every night.** Fut In (private repository) runs this approach, adjusted
+**Deployed in a real product and verified every night.** FutIn (private repository) runs this approach, adjusted
 to one server as shell scripts. The nightly job is installed on the live instance by cron (03:15 UTC): it backs up the database, restores each
 backup into a scratch database, checks it, and writes a manifest with a checksum and exact row counts; it refuses to
 back up live data that fails its integrity checks, and `restore.sh` runs a drill before replacing anything. It has run and been
