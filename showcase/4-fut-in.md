@@ -13,7 +13,7 @@ cards. I co-founded it and own development and operations; my partner owns marke
 
 It is **live and running** on an AWS EC2 instance that I created and configured myself, with Terraform adapted from
 component 02, and every push to `dev` is deployed to it by GitHub Actions. Test users are using it now (a closed test,
-not a public release). `dev` is the test environment, and `main` is production at https://futin.app (applied on 2026-12-10, with no users
+not a public release). `dev` is the test environment, and `main` is production at https://futin.app (applied on 2026-12-10; it holds the closed test's accounts, copied from dev, and nobody signs in there
 until the store release); CI runs on both. The source is in a private repository because the app is headed to the App Store and Google Play; the
 architecture and the decisions are public here, and the source is available on request for hiring processes.
 
@@ -118,6 +118,10 @@ attempt was discarded because it never connected (the script did not send the TL
 - The second failure showed that the pre-deploy backup ran the old scripts already on the server, because the fixed ones
   arrive with the deploy that runs after it. The deploy now unpacks the release's own backup scripts first.
 
+- The first count check after copying the closed test into production printed one table and then "ALL COUNTS MATCH".
+  A command inside the `while read` loop had consumed the rest of the counts file from standard input. The one-line
+  output gave it away; the check was rewritten to read the file on its own descriptor and then compared 13 of 13 tables.
+
 ## Not yet proven
 
 - **Request-level numbers at real scale.** The closed test sent 797 requests in the week to 2026-12-07, with 0 errors,
@@ -129,8 +133,10 @@ attempt was discarded because it never connected (the script did not send the TL
   has reached their thresholds.
 - **Sign-in and write load**, and the database and server-loss drills, on the real server. The API-stop drill and a read
   load test ran there; the rest ran on a development PC.
-- **Production under real users.** Production has deployed from `main` since 2026-12-10, but nobody uses it yet: the
-  players are still on `dev` until the store release.
+- **Production under real users.** Production has deployed from `main` since 2026-12-10 and holds the closed test's
+  data, copied from `dev` that day (9 accounts, 5 groups, 7 matches; the count of every table was compared, then a
+  verified backup). But nobody uses it yet: production's web serves only the home page and the legal pages and the phone
+  apps are not released, so the players are still on `dev` and the sign-ins have not been exercised there.
 - **The app on real iOS and Android devices.** Sign in with Google and Apple is tested only against locally signed test
   tokens, not the real providers, and the paid plans have not taken a real store purchase.
 

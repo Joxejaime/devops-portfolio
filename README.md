@@ -16,7 +16,7 @@ runs live on AWS using several of them.
 
 | Evidence | What happened | Read more |
 |---|---|---|
-| **A real product, live on AWS** | FutIn, which I co-founded, runs on one EC2 host with Terraform and is deployed by GitHub Actions through keyless OIDC and SSM (no SSH). Production went live on 2026-12-10 at futin.app, with no users yet; the closed test with test users runs on the dev environment. Seven days to 2026-12-07: 100% healthy on a Route 53 check from 16 locations, 3.4% average CPU, 797 requests from the closed test, 0 server errors, 97.5% under 250 ms (the target is 95%), about $0.49 a day | [FutIn](showcase/4-fut-in.md) |
+| **A real product, live on AWS** | FutIn, which I co-founded, runs on one EC2 host with Terraform and is deployed by GitHub Actions through keyless OIDC and SSM (no SSH). Production went live on 2026-12-10 at futin.app and holds the closed test's accounts, copied from dev (9 accounts, 5 groups, 7 matches, every table's count checked); the closed test itself still runs on dev until the store release. Seven days to 2026-12-07: 100% healthy on a Route 53 check from 16 locations, 3.4% average CPU, 797 requests from the closed test, 0 server errors, 97.5% under 250 ms (the target is 95%), about $0.49 a day | [FutIn](showcase/4-fut-in.md) |
 | **A failure drilled on the real server** | On 2026-11-30 I stopped the API on purpose. The `app-down` alarm fired 8 min 6 s later and the site was back about 5 s after I started it, with no data lost. A read-only load test sent about 113,000 requests with 0 errors and a p99 of 25 ms | [Drill results](showcase/4-fut-in.md#the-drill-on-2026-11-30) |
 | **Alerts tested like code** | Burn-rate alerts are generated from one SLO file. CI injects 50% errors into a real Prometheus stack: the alert fires 180 s later and reaches the pager route. The same method runs on FutIn, where six burn-rate alarms are deployed (none has fired; real traffic is still too low) | [04](projects/04-observability-slo) |
 | **Keyless AWS delivery** | OIDC instead of stored keys, one role per environment, a plan on every push and a manual apply inside a GitHub Environment. Applied to a real AWS account. The first apply and the first deploy each failed on something `validate` cannot see; both fixes are written up | [02](projects/02-aws-terraform-platform) |
@@ -24,7 +24,7 @@ runs live on AWS using several of them.
 | **Gates that stop things** | The Trivy gate failed its first real run on four fixable HIGH CVEs. The fix was removing the package installers, not suppressing the finding. 133 CI runs on `main`, 130 passed, and each of the 3 failures is explained | [01](projects/01-secure-cicd-pipeline) |
 
 **Not proven yet**, in the same plain terms: no real incident has happened; an Argo CD sync on a persistent cluster
-(it runs on a throwaway kind cluster in CI); production under real traffic (applied with Terraform and live at futin.app since 2026-12-10, but with no users
+(it runs on a throwaway kind cluster in CI); production under real traffic (live at futin.app since 2026-12-10 with the closed test's accounts copied in, but nobody can sign in there
 until the store release); request-level numbers at real scale (the closed test sent 797 requests in a week); the app on real phones; real Google and Apple sign-in and a real
 store purchase. The full list is [further down](#what-is-proven-and-what-is-not).
 
@@ -97,7 +97,7 @@ The same practices on a real product I co-founded: **FutIn** (formerly Juega App
 organizes pickup football matches. It is **live on an AWS EC2 instance that I created and configured**, with Terraform
 adapted from component 02, and every push to `dev` is deployed to it by GitHub Actions. Test users are using it now
 (a closed test, not a public release). `dev` is the test environment and runs the closed test; `main` is production, applied with Terraform on 2026-12-10
-and live at futin.app, with no users until the store release. The source is private; the
+and live at futin.app. It holds the closed test's accounts (copied from dev, counts checked); nobody uses it until the store release. The source is private; the
 architecture, the decisions and the evidence are public.
 
 | Measured on AWS, 7 days to 2026-12-07 | |
