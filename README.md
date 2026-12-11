@@ -96,7 +96,8 @@ same rules audit any existing repository by rule ID.
 [![FutIn architecture: clients reach Caddy, the API and PostgreSQL on one EC2 host; GitHub Actions pushes to ECR through OIDC and deploys over SSM; nightly backups go to S3](showcase/schematics/4-pickup-football.svg)](showcase/4-fut-in.md)
 
 The same practices on a real product I co-founded: **FutIn** (formerly Juega App), a free iOS and Android app that
-organizes pickup football matches. It is **live on an AWS EC2 instance that I created and configured**, with Terraform
+organizes pickup football matches. I own its infrastructure, delivery pipeline, monitoring, backups and drills, which is
+the work I want to do. It is **live on an AWS EC2 instance that I created and configured**, with Terraform
 adapted from component 02, and every push to `dev` is deployed to it by GitHub Actions. Test users are using it now
 (a closed test, not a public release). `dev` is the test environment and runs the closed test; `main` is production, applied with Terraform on 2026-12-10
 and live at futin.app. It holds the closed test's accounts (copied from dev, counts checked); nobody uses it until the store release. The Android app is in Google Play's internal test; the iPhone app waits on an Apple developer account. The source is private; the
@@ -116,7 +117,7 @@ architecture, the decisions and the evidence are public.
 **Not yet proven:** request-level numbers at real scale (the closed test sent 797 requests in a week), an alert for a real outage, production under real users, and the
 app on iPhone and on more than one Android phone.
 
-→ [Full evidence, the cost decision, what CI and the first deploy caught, and what is not yet proven](showcase/4-fut-in.md)
+→ [What I did as the DevOps engineer, the full evidence, the cost decision, what CI and the first deploy caught, and what is not yet proven](showcase/4-fut-in.md)
 
 ---
 
