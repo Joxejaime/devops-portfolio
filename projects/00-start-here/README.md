@@ -65,8 +65,8 @@ pager route.
 
 **Applied on AWS:** 02's Terraform (VPC module, state and OIDC bootstrap, keyless deploy role), 08's backup and
 restore practices and 04's SLO method (request counts and six burn-rate alarms in CloudWatch) run in
-[Fut In](../../README.md#4--applied-fut-in-private-product-deployed)'s AWS account, adjusted to what the product needs today.
-On 2026-11-30 an outage drill and a read load test also ran on that server. 05's and 06's Terraform is planned for Fut In
+[FutIn](../../README.md#4--applied-futin-private-product-deployed)'s AWS account, adjusted to what the product needs today.
+On 2026-11-30 an outage drill and a read load test also ran on that server. 05's and 06's Terraform is planned for FutIn
 once it reaches 5,000 users.
 
 **Still unproven anywhere:** an Argo CD sync on a persistent cluster (CI now syncs the dev application on a throwaway kind cluster),

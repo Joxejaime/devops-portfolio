@@ -1,7 +1,7 @@
 # Security policy
 
 This repository is a DevOps portfolio. No AWS account or cluster is attached to this repository itself; its Terraform
-and practices run, adjusted, in Fut In's own AWS account. The code is written to production standards and security
+and practices run, adjusted, in FutIn's own AWS account. The code is written to production standards and security
 reports are welcome.
 
 ## Reporting a vulnerability

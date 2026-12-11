@@ -12,9 +12,9 @@ Highlights: private tasks, least-privilege security groups (tasks accept traffic
 ALB), immutable image tags, ECS deployment circuit breaker with automatic rollback, CPU
 target-tracking autoscaling, and CloudWatch alarms for 5xx, unhealthy hosts and p95 latency.
 
-## Status: validated in CI, planned for Fut In once it reaches 5,000 users
+## Status: validated in CI, planned for FutIn once it reaches 5,000 users
 
-CI runs the two checks below on every push. Terraform already runs on AWS through Fut In (02's modules, adjusted to one server); this stack is the next step, planned for Fut In once it reaches 5,000 users,
+CI runs the two checks below on every push. Terraform already runs on AWS through FutIn (02's modules, adjusted to one server); this stack is the next step, planned for FutIn once it reaches 5,000 users,
 when the single server moves behind ECS Fargate and an ALB. Its patterns (OIDC, alarms, least-privilege groups) already
 run there through 02.
 
