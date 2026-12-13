@@ -13,8 +13,8 @@ features are described at the [end of the page](#the-product-behind-it).
 
 It is **live and running** on an AWS EC2 instance that I created and configured myself, with Terraform adapted from
 component 02, and every push to `dev` is deployed to it by GitHub Actions. Test users are using it now (a closed test,
-not a public release). `dev` is the test environment, and `main` is production at https://futin.app (applied on 2026-12-10; it holds the closed test's accounts, copied from dev, and nobody signs in there
-until the store release); CI runs on both. The Android app is in Google Play's internal test and opens on a real phone (2026-12-11); the iPhone app waits on an Apple developer account. The source is in a private repository because the app is headed to the App Store and Google Play; the
+not a public release). `dev` is the test environment, and `main` is production at https://futin.app (applied on 2026-12-10; it holds the closed test's accounts, copied from dev, and the Google Play
+closed-test build points at it); CI runs on both. The Android app is in Google Play's closed test with 12 testers (since 2026-12-11); the iPhone app waits on an Apple developer account. The source is in a private repository because the app is headed to the App Store and Google Play; the
 architecture and the decisions are public here, and the source is available on request for hiring processes.
 
 ![FutIn architecture: clients reach Caddy, the API and PostgreSQL on one EC2 host; GitHub Actions pushes to ECR through OIDC and deploys over SSM; nightly backups go to S3](schematics/4-pickup-football.svg)
@@ -53,7 +53,7 @@ CloudWatch, Route 53 and Cost Explorer, 7 days to 2026-12-07, with test users on
 | Requests (the API's own counts in CloudWatch) | 797 requests, 0 server errors (5xx), 20 slower than 250 ms: 97.5% under 250 ms against a 95% target |
 | CloudWatch alarms | All 11 OK on 2026-12-08: the 5 host and service alarms (app down, backup missing, CPU credits, instance check, system check) and the 6 error-budget burn alarms |
 | Nightly backups | Verified and uploaded 7 nights out of 7 (each restored and checked before upload) |
-| Cost | $12.75 of usage from 2026-11-11 to 2026-12-07, about $0.47 a day ($3.43 in the last 7 days) (EC2, its public IPv4 address, EBS, Route 53 and the probe), all covered by AWS credits; $0 paid against the $20 budget |
+| Cost | $12.75 of usage from 2026-11-11 to 2026-12-07, about $0.47 a day ($3.43 in the last 7 days) (EC2, its public IPv4 address, EBS, Route 53 and the probe), all covered by AWS credits; $0 paid against the budget ($20 then, $35 since 2026-12-13) |
 
 Closed-test usage, counted in the database on 2026-12-08 without the demo group and its 12 fictional players: 9 accounts,
 5 groups, 7 matches, 13 sign-ups and 15 guest places. (The 2026-11-28 count of 21 accounts included those 12 demo
@@ -161,16 +161,18 @@ attempt was discarded because it never connected (the script did not send the TL
   load test ran there; the rest ran on a development PC.
 - **Production under real users.** Production has deployed from `main` since 2026-12-10 and holds the closed test's
   data, copied from `dev` that day (9 accounts, 5 groups, 7 matches; the count of every table was compared, then a
-  verified backup). But nobody uses it yet: production's web serves only the home page and the legal pages and the phone
-  apps are not released, so the players are still on `dev` and the sign-ins have not been exercised there.
-- **The app on iPhone, and on more than one Android phone.** Version 6 opens and runs on one real Android phone from Google Play's internal test.
-  Sign in with Google and Apple is tested only against locally signed test tokens, not the real providers, and the paid
-  plans have not taken a real store purchase. No real ad has been served either: the AdMob apps are still under review.
+  verified backup). The app is not publicly released: production's web shows the home page, the legal pages and
+  "open in FutIn" links, with the web app unlisted, and the Google Play closed-test build points at it. Its usage under
+  those testers has not been measured.
+- **The app on iPhone, and on more than one Android phone.** Version 6 opens and runs on one real Android phone and is in Google Play's closed test.
+  Sign in with Google works with the real provider on the web in production (2026-12-12) but has not been tried on a
+  phone; Sign in with Apple is tested only against locally signed test tokens, and the paid
+  plans have not taken a real store purchase. No real ad has been served either: the AdMob account is approved, but the two apps wait for a public store listing.
 
 ## What CI and the pipeline have proven
 
-- **CI**, green on `dev` on 2026-12-11 (`main` deployed production on 2026-12-10): API lint, typecheck and
-  351 tests; mobile typecheck, lint and 222 tests; hadolint; gitleaks; the Trivy image gate; a production-stack smoke
+- **CI**, green on `main` on 2026-12-13, when it also deployed production: API lint, typecheck and
+  352 tests; mobile typecheck, lint and 227 tests; hadolint; gitleaks; the Trivy image gate; a production-stack smoke
   test; a database-encryption check; and backup drills that refuse a damaged backup and broken live data.
 - **Infrastructure workflow**, green on 2026-11-30: `terraform fmt`, a wiring check, `validate` for the bootstrap, dev and
   prod environments, TFLint, and Checkov with 0 failed checks (386 passed, 52 skipped, each skip with a written reason).
@@ -195,7 +197,7 @@ attempt was discarded because it never connected (the script did not send the TL
 | Data safety (from [08](../projects/08-disaster-recovery-autopilot)) | Database accepts encrypted connections only; each nightly backup is restored into a scratch database and checked when it is taken, and carries a SHA-256 and exact row counts; a backup of live data that fails its integrity checks is refused; `restore.sh` runs the drill before replacing anything |
 | Reliability practice (from [07](../projects/07-sre-reliability-lab)) | Three game days with hypotheses and measured results: crashes, a memory leak and spoofed addresses, then damaged backups and broken live data (both on a development PC), then the outage and load drill on the AWS server. Runbooks per alarm, written recovery targets and a postmortem template |
 | Application security | Rotating refresh tokens with reuse detection, login lockout per email and address (so one attacker cannot lock the owner out) with a cap across addresses, a default rate limit on every API route, row locks so a roster never overfills. A security audit and pen test on 2026-12-08, against the production stack on a development PC (not AWS): four findings fixed (a race that could leave a group with two owners, the lockout, the missing default limit, vulnerable packages), two accepted with reasons; afterwards 119 of 119 attacks blocked (sign-in, access between groups, injection, uploads, races, exposure), 0 server errors |
-| Release readiness | Production was applied on 2026-12-10 (about $14–15 a month): a second server like dev, demo mode refused, and a real domain (futin.app), sender, moderators and alert email required before it starts. The app is named FutIn (store id `com.futin.app`); the store checklist, listing texts and privacy answers are ready. A signed Android build installs from Google Play's internal test and opens on a real phone; closed testing with 12 testers for 14 days comes next, and the Apple account is still being verified. The app ships on the phone stores only: production's web shows a FutIn home page, the legal pages and "open in FutIn" links, while the dev server keeps the whole web app |
+| Release readiness | Production was applied on 2026-12-10 (about $14–15 a month): a second server like dev, demo mode refused, and a real domain (futin.app), sender, moderators and alert email required before it starts. The app is named FutIn (store id `com.futin.app`); the store checklist, listing texts and privacy answers are ready. A signed Android build is in Google Play's closed test with 12 testers (since 2026-12-11; Google requires 14 days), and the Apple account is still being verified. The app ships on the phone stores only: production's web shows a FutIn home page, the legal pages and "open in FutIn" links, while the dev server keeps the whole web app |
 
 ## The cost decision
 
@@ -203,7 +205,7 @@ One server at about $14 a month (including the uptime check) instead of ECS, a l
 $40–50+ before there are users. Measured since the server started on 2026-11-11: a steady $0.47 a day (to 2026-12-07), which is
 about $14 a month, so the estimate held. It is a deliberate first-deployment choice, scaled up once real users need the capacity:
 the image, settings and backups carry over unchanged when traffic justifies moving to ECS and RDS, and the conditions for
-that move are written down in advance. A $20 monthly budget and a cost anomaly monitor, both in Terraform, email me before
+that move are written down in advance. A $35 monthly budget and a cost anomaly monitor, both in Terraform, email me before
 spend drifts.
 
 ## The product behind it
@@ -214,7 +216,7 @@ These are the app's own features, listed for context. The operations work above 
 |---|---|
 | Match guests | Admins fill free places with numbered guests. Guests count toward capacity under the same row locks as sign-ups, play on teams with a neutral strength, and their goals count in the score. They live in their own table, so they never enter ratings, stats or rankings, and nothing changes after kickoff |
 | Paid plans | One optional personal plan, FutIn Plus (since 2026-12-06 it replaces the two earlier plans), is built into the API and app but not on sale. A RevenueCat webhook checks a shared secret in constant time, applies each event once by its id, and keeps a cancelled plan until it expires. Plus unlocks unlimited groups and live stats; no ads, card styles and fixed teams are listed in the app as coming soon, not as included. Tested with test events only. The phone app now has the store purchase flow through the RevenueCat SDK, but it stays off in store builds until the Play subscription and the RevenueCat keys exist, so no real purchase has happened |
-| Ads | One small AdMob banner on Home and the group table, phone only: non-personalised requests, content rating capped at PG, and Google's consent form in the EU and UK. Store builds show nothing until real ad ids are set, and test builds show Google's test ad. The Android and iPhone AdMob apps, with a banner unit each, exist and are still under review, so no real ad has been served. Plus is meant to remove the ads, which is not built yet |
+| Ads | One small AdMob banner on Home and the group table, phone only: non-personalised requests, content rating capped at PG, and Google's consent form in the EU and UK. Store builds show nothing until real ad ids are set, and test builds show Google's test ad. The Android and iPhone AdMob apps, with a banner unit each, exist in an approved account but wait for a public store listing, so no real ad has been served. Plus is meant to remove the ads, which is not built yet |
 | Fair teams | A pure function splits players by position, then spreads the strongest of each position so both teams end level on average strength. Strength comes from received ratings (this group first, then everywhere, recent matches weighted a little more) nudged by recent results. Measured over 400 simulated groups (not real matches yet): average gap between teams 0.19 points, against 1.27 without it. The randomizer is optional and admins can still change teams by hand |
 | Sign-in with Google and Apple | The API checks the provider's signature, issuer, audience, expiry and nonce, and keeps only the provider's stable id. A provider login links to an existing account only when that account's email was confirmed, so registering someone's address first cannot take the account over. Accounts without a password confirm deletion with the provider |
 | Privacy by design | Profile photos are small, stored in the database (so backups cover them) and visible only to people who share a group. Share cards are drawn on the phone and show only the player's own numbers; the predicted win chance used for balancing is never shown or returned |
