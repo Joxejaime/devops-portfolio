@@ -178,7 +178,7 @@ versions are adapted copies in a private repository, and its deployed environmen
 | Component | Used in FutIn | Not used there |
 |---|---|---|
 | [01](projects/01-secure-cicd-pipeline) Secure CI/CD | Same gate structure: hadolint, gitleaks, Trivy at HIGH/CRITICAL, SBOM, and a deploy job that waits for every other check. The "remove the package managers from the image" fix was reused after Trivy found 10 HIGH findings inside the bundled `npm` | cosign signing, provenance, publishing by digest |
-| [02](projects/02-aws-terraform-platform) AWS platform | The VPC module (with NAT and flow logs made optional), the state bucket and OIDC provider bootstrap, the OIDC deploy role with no stored keys, TFLint and Checkov. **Applied to a real AWS account** and deployed through; since 2026-11-28 infrastructure changes also go through a plan-on-every-push, manual-apply workflow in a GitHub Environment | The ECS service module and multi-AZ layout as written here (FutIn has its own ECS stage, built and switched off, never run), and this project's production environment |
+| [02](projects/02-aws-terraform-platform) AWS platform | The VPC module (with NAT and flow logs made optional), the state bucket and OIDC provider bootstrap, the OIDC deploy role with no stored keys, TFLint and Checkov. **Applied to a real AWS account** and deployed through; since 2026-11-28 infrastructure changes also go through a plan-on-every-push, manual-apply workflow in a GitHub Environment | The ECS service module and multi-AZ layout as written here (FutIn has its own ECS stage, rehearsed once on dev and switched off), and this project's production environment |
 | [03](projects/03-k8s-gitops) Kubernetes GitOps | Nothing | Everything: FutIn runs on one host with Docker Compose |
 | [04](projects/04-observability-slo) Observability | The SLO method: two written objectives, an error-budget policy, request metrics by route with the PromQL to measure them, an uptime probe with an `app-down` alarm, and, since 2026-11-30, request counts sent to CloudWatch every minute with burn-rate alarms on them (six per environment, twelve in all) | The Prometheus, Alertmanager and Grafana stack (it runs in CI, where a real fault fires the alert; FutIn uses CloudWatch alarms instead). The burn-rate alarms are deployed and evaluating but have not fired, because real traffic is too low |
 | [05](projects/05-ai-reliability-platform) AI reliability | Nothing yet: its ECS Fargate, ALB and autoscaling Terraform is planned for FutIn once it reaches 5,000 users | Everything today |
@@ -227,7 +227,7 @@ Applied and running in FutIn's AWS account, adjusted to what the product needs t
 ([section 4](#4--applied-futin-private-product-deployed)). From 02: the VPC module (with NAT and flow logs made
 optional), the state bucket and OIDC bootstrap and the keyless deploy role, with every push to `dev` deployed through
 them; one server takes the place of the ECS service and multi-AZ layout until the written scale-up conditions are met. That next
-stage (ECS Fargate, load balancer and RDS) is built in FutIn and switched off; it has never run.
+stage (ECS Fargate, load balancer and RDS) is built in FutIn, was rehearsed once on dev and is kept switched off.
 From 08: the restore-and-verify backups, the S3 copy and its alarm, and the restore drill, run on the server as shell
 scripts. 05's and 06's Terraform is next, planned for FutIn once it reaches 5,000 users.
 
@@ -281,8 +281,7 @@ GitHub only runs workflows from the repository root, so each pipeline lives in
 | work branches | Short-lived, one per change. Tests, linting, security scans and integration checks run on every push and pull request, and Dependabot opens its update PRs against `main`. |
 
 Flow: work branch → pull request into `main` → checks pass → squash merge. There is no `staging` branch here.
-Branch protection is not switched on for `main` yet, so "every change goes through a pull request" is how I work, not a
-rule GitHub enforces. In this repository the Terraform apply stays a manual, reviewer-gated workflow run, because nothing
+A ruleset on `main` enforces it: a pull request and a passing check, with no force push or deletion. In this repository the Terraform apply stays a manual, reviewer-gated workflow run, because nothing
 here is meant to stay running. Automated deployment to AWS runs in
 [FutIn](#4--applied-futin-private-product-deployed), where every push to `dev` is built, scanned and deployed over OIDC
 and SSM after all checks pass.

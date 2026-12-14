@@ -132,14 +132,25 @@ attempt was discarded because it never connected (the script did not send the TL
 | Errors during a deploy (dev) | One deploy, probed from outside: about 7 s of 502 while the containers were replaced. One server means a deploy is not zero-downtime |
 | Waking the paused dev server (dev) | 200 about 31 s after the pipeline started it, one run |
 
-## The next environment, built and switched off
+## The next environment, rehearsed and switched off
 
-The step after one server is written for FutIn in Terraform and applied to dev with its switch off: an ECS cluster and
-task definitions, roles, security groups and a target group (23 added, 0 changed, 0 destroyed; none of these are billed).
-Switching it on adds an Application Load Balancer, PostgreSQL on RDS, an autoscaling Fargate service and a task that
-restores the newest verified backup into RDS and compares every table's row count. **It has never been switched on**, so
-the service, the database and that restore task are unproven; production has no copy of it yet, and the pipeline does not
-deploy to it.
+The step after one server is written for FutIn in Terraform and kept switched off on dev: while off it is an ECS cluster,
+task definitions, roles, security groups and a target group, none of them billed. Switching it on adds an Application
+Load Balancer, PostgreSQL on RDS, an autoscaling Fargate service and a task that loads the newest verified backup into
+RDS and compares every table's row count.
+
+**Rehearsed once on dev (2026-12-14), then switched off:**
+
+| Step | Result |
+|---|---|
+| Switching on | About 12 minutes, most of it RDS |
+| Loading the newest backup into RDS | Checksum matched and all 19 tables matched the manifest's row counts; 71 s |
+| The app behind the load balancer | `/health` (which queries the database) answered 200, a protected route 401, no errors in the logs |
+| What it caught | `/metrics` was public: the single server's proxy blocks it and the load balancer did not. Fixed with a listener rule and checked |
+| Switching off | About 6 minutes; no load balancer, database or task left |
+
+Not covered: it ran over plain HTTP with demo settings, sign-in and the web screens were not tried, autoscaling and a
+failed task were not exercised, production has no copy of it, and the pipeline does not deploy to it.
 
 ## What CI and the first real deploy caught, rather than me
 
@@ -215,8 +226,8 @@ deploy to it.
   verified backup). The app is not publicly released: production's web shows the home page, the legal pages and
   "open in FutIn" links, with the web app unlisted, and the Google Play closed-test build points at it. Its usage is small
   and measured above (1,941 requests in 4 days, 20 accounts, 18 sign-ups); I have not measured it under a larger group.
-- **The next environment running.** It is applied with its switch off; the load balancer, the Fargate service, RDS and the
-  restore into RDS have never run.
+- **The next environment under load.** It was rehearsed once on dev with demo settings; HTTPS, sign-in, autoscaling,
+  recovery from a failed task and a production copy are untested.
 - **Dev pausing itself, beyond one pause.** It is applied, paused and was woken once on 2026-12-14 (see above); the wake-up
   from the private link has not been timed, and one pause says nothing about a week of them or about the cost saved. The
   measured figures on this page were taken before it, with dev always on.
@@ -231,7 +242,7 @@ deploy to it.
   361 tests; mobile typecheck, lint and 229 tests; hadolint; gitleaks; the Trivy image gate; a production-stack smoke
   test; a database-encryption check; and backup drills that refuse a damaged backup and broken live data.
 - **Infrastructure workflow**, green on 2026-12-14: `terraform fmt`, a wiring check, `validate` for the bootstrap, dev and
-  prod environments, TFLint, and Checkov with 0 failed checks (566 passed, 80 skipped, each skip with a written reason).
+  prod environments, TFLint, and Checkov with 0 failed checks (594 passed, 87 skipped, each skip with a written reason).
   The most recent applies, on 2026-12-14 through the Actions pipeline, added the self-pausing setup to dev (13 to add: the start link's API, Lambda and token; 1 to change: the
   deploy role's policy; 10 to destroy: dev's uptime probe, its Route 53 health check and its `app-down` and `backup-missing`
   alarms) and then changed one resource (0 to add, 0 to destroy).
