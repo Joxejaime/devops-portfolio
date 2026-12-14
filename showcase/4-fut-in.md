@@ -30,18 +30,19 @@ architecture and the decisions are public here, and the source is available on r
   over OIDC and SSM, with no SSH and no stored cloud keys, and ends in an HTTPS smoke test.
 - **Brought production up (2026-12-10).** Applied it from `main`, fixed the two first deploys that stopped at the pre-deploy
   backup, copied the closed test's accounts from dev and compared 13 of 13 table counts before taking a verified backup.
-- **Made it observable.** Two written SLOs, an uptime probe, request counts reported every minute and 11 CloudWatch alarms,
-  six of them error-budget burn alarms.
+- **Made it observable.** Two written SLOs, an uptime probe, request counts reported every minute and CloudWatch alarms (20 across dev and production, all OK when I read AWS on
+  2026-12-14), twelve of them error-budget burn alarms.
 - **Made data loss detectable.** Each nightly backup is restored into a scratch database and checked against a SHA-256 and
   exact row counts before it is uploaded: 7 of 7 nights verified in the week to 2026-12-07.
 - **Tested failure on the real server.** On 2026-11-30 I stopped the API on purpose: the alarm fired after 8 min 6 s and the
   site was back about 5 s after the restart. A read-only load test sent about 113,000 requests with 0 errors.
-- **Made dev pause itself when idle (written 2026-12-13, not yet measured).** After 120 minutes without app requests the dev
+- **Made dev pause itself when idle (applied 2026-12-14, no pause seen yet).** After 120 minutes without app requests the dev
   server takes a backup and stops; the disk, data and address are kept. A small Lambda behind a private start link starts it
   again in about 2 to 3 minutes, a push to `dev` starts a paused server before deploying, and the deploy role gained only
   `ec2:StartInstances` on that one instance. Dev has no uptime check or backup-missing alarm in this mode, because they
-  would fire every night; production keeps them. This is in the code and the repository's docs, and I have not yet shown
-  that it was applied to AWS or measured a pause and wake cycle.
+  would fire every night; production keeps them. I read AWS on 2026-12-14: the wake Lambda and its start-link parameter exist, dev's uptime check and
+  backup-missing alarm are gone, and production still has its own. No stop or start has happened yet, so a pause and
+  wake cycle is still unmeasured.
 - **Kept it cheap and safe.** Dev cost about $0.47 a day while it ran all day, covered by AWS credits, and a budget and cost anomaly monitor email
   me before spend drifts; Trivy, gitleaks and Checkov gates; a pen test on 2026-12-08 found and fixed a race, then blocked 119 of 119 attacks (on a development
   PC, not AWS).
@@ -57,7 +58,7 @@ CloudWatch, Route 53 and Cost Explorer, 7 days to 2026-12-07, with test users on
 | CPU credits | Full at about 288 the whole week, so the burstable host never ran short |
 | Instance and system status checks | 0 failures |
 | Requests (the API's own counts in CloudWatch) | 797 requests, 0 server errors (5xx), 20 slower than 250 ms: 97.5% under 250 ms against a 95% target |
-| CloudWatch alarms | All 11 OK on 2026-12-08, before dev was set to pause itself: the 5 host and service alarms (app down, backup missing, CPU credits, instance check, system check) and the 6 error-budget burn alarms. The pausing change (2026-12-13) removes dev's uptime check and backup-missing alarm in code, so a new count would be lower once it is applied |
+| CloudWatch alarms | All 11 on dev OK on 2026-12-08: the 5 host and service alarms (app down, backup missing, CPU credits, instance check, system check) and the 6 error-budget burn alarms. Read again on 2026-12-14, after dev was set to pause itself: 20 alarms, all OK, 9 on dev (its app-down and backup-missing alarms are gone) and 11 on production |
 | Nightly backups | Verified and uploaded 7 nights out of 7 (each restored and checked before upload) |
 | Cost | $12.75 of usage from 2026-11-11 to 2026-12-07, about $0.47 a day ($3.43 in the last 7 days) (EC2, its public IPv4 address, EBS, Route 53 and the probe), all covered by AWS credits; $0 paid against the budget ($20 then, $35 since 2026-12-13) |
 
@@ -170,9 +171,9 @@ attempt was discarded because it never connected (the script did not send the TL
   verified backup). The app is not publicly released: production's web shows the home page, the legal pages and
   "open in FutIn" links, with the web app unlisted, and the Google Play closed-test build points at it. Its usage under
   those testers has not been measured.
-- **Dev pausing itself.** The idle stop, the start link and the player studio on `dev.futin.app` are merged to `dev` (2026-12-13 and
-  2026-12-14), but applying infrastructure is a manual run, and I have not read AWS since to confirm it, nor timed a
-  pause and a wake-up. The measured figures on this page were taken before it, with dev always on.
+- **Dev pausing itself.** It is applied (I read AWS on 2026-12-14: the wake Lambda, its start-link parameter and the lower
+  alarm count are there), but dev was still running and AWS's audit log showed no stop or start in the two days to that
+  read, so no pause and wake-up has been timed. The measured figures on this page were taken before it, with dev always on.
 - **The app on iPhone, and on more than one Android phone.** Version 6 opens and runs on one real Android phone and is in Google Play's closed test.
   Sign in with Google works with the real provider on the web in production (2026-12-12) but has not been tried on a
   phone; Sign in with Apple is tested only against locally signed test tokens, and the paid
@@ -215,8 +216,8 @@ $40–50+ before there are users. Measured since the server started on 2026-11-1
 about $14 a month, so the estimate held. It is a deliberate first-deployment choice, scaled up once real users need the capacity:
 the image, settings and backups carry over unchanged when traffic justifies moving to ECS and RDS, and the conditions for
 that move are written down in advance. A $35 monthly budget and a cost anomaly monitor, both in Terraform, email me before
-spend drifts. Since 2026-12-13 dev is also set to stop when nobody uses it, which should lower its compute cost; I have not
-measured by how much.
+spend drifts. Since 2026-12-14 dev is also set to stop when nobody uses it, which should lower its compute cost; I have not
+measured by how much. The $35 budget is confirmed in AWS.
 
 ## The product behind it
 
