@@ -25,7 +25,7 @@ All four workflows run on GitHub and pass.
 ## Not proven
 
 Argo CD has synced the dev application only on a throwaway kind cluster in CI, never on a persistent cluster. A real
-burn-rate alert fires only on the Compose stack in CI; on FutIn six burn-rate alarms are deployed but have never fired.
+burn-rate alert fires only on the Compose stack in CI; on FutIn twelve burn-rate alarms (six on dev, six on production) are deployed and none has fired.
 03's manual `promote` job has run once: it verified the signature and pinned the image digest, but its last step, opening
 the pull request, was blocked by a repository setting, so that PR was opened by hand and merged after CI passed with the
 digest.

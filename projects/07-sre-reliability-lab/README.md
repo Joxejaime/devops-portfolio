@@ -95,7 +95,8 @@ a "recovery time" that was really the window length) and the follow-ups still op
 how FutIn's reliability work is done and recorded: two game days covering container crashes, a memory runaway,
 spoofed client addresses and a login load burst, then damaged backups and broken live data. A finding became running
 infrastructure: the login-burst game day led to a CloudWatch alarm on low CPU credits, created by Terraform on the
-live instance. The experiments themselves ran on a development PC under Docker Desktop, not on the AWS server, and
+live instance. It has fired once for real: for 55 minutes on 2026-12-10, when the new production host used up its CPU
+credits on launch day. The experiments themselves ran on a development PC under Docker Desktop, not on the AWS server, and
 the runner and simulator code from this project were not used there.
 
 ## Limitations and next steps

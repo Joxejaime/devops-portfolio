@@ -18,15 +18,15 @@ runs live on AWS using several of them.
 
 | Evidence | What happened | Read more |
 |---|---|---|
-| **A real product, live on AWS** | FutIn, which I co-founded, runs on one EC2 host with Terraform and is deployed by GitHub Actions through keyless OIDC and SSM (no SSH). Production went live on 2026-12-10 at futin.app and holds the closed test's accounts, copied from dev (9 accounts, 5 groups, 7 matches, every table's count checked); the closed test itself still runs on dev until the store release. The Android app is in Google Play's closed test with 12 testers (since 2026-12-11). Seven days to 2026-12-07: 100% healthy on a Route 53 check from 16 locations, 3.4% average CPU, 797 requests from the closed test, 0 server errors, 97.5% under 250 ms (the target is 95%), about $0.49 a day | [FutIn](showcase/4-fut-in.md) |
+| **A real product, live on AWS** | FutIn, which I co-founded, runs on one EC2 host with Terraform and is deployed by GitHub Actions through keyless OIDC and SSM (no SSH). Production went live on 2026-12-10 at futin.app with the closed test's accounts copied from dev (every table's count checked) and now has 20 accounts and 9 matches. The Android app is in Google Play's closed test with 12 testers (since 2026-12-11). Seven days to 2026-12-13, dev and production together: 4,584 requests, 0 server errors, 97.5% under 250 ms (the target is 95%), about 3.5% average CPU, production 100% healthy on a Route 53 check since 2026-12-11, $17.30 of usage in 33 days (about $0.52 a day, about $0.98 with both servers), all covered by AWS credits | [FutIn](showcase/4-fut-in.md) |
 | **A failure drilled on the real server** | On 2026-11-30 I stopped the API on purpose. The `app-down` alarm fired 8 min 6 s later and the site was back about 5 s after I started it, with no data lost. A read-only load test sent about 113,000 requests with 0 errors and a p99 of 25 ms | [Drill results](showcase/4-fut-in.md#the-drill-on-2026-11-30) |
-| **Alerts tested like code** | Burn-rate alerts are generated from one SLO file. CI injects 50% errors into a real Prometheus stack: the alert fires 180 s later and reaches the pager route. The same method runs on FutIn, where six burn-rate alarms are deployed (none has fired; real traffic is still too low) | [04](projects/04-observability-slo) |
+| **Alerts tested like code** | Burn-rate alerts are generated from one SLO file. CI injects 50% errors into a real Prometheus stack: the alert fires 180 s later and reaches the pager route. The same method runs on FutIn, where twelve burn-rate alarms (six on dev, six on production) are deployed and none has fired; real traffic is still too low | [04](projects/04-observability-slo) |
 | **Keyless AWS delivery** | OIDC instead of stored keys, one role per environment, a plan on every push and a manual apply inside a GitHub Environment. Applied to a real AWS account. The first apply and the first deploy each failed on something `validate` cannot see; both fixes are written up | [02](projects/02-aws-terraform-platform) |
-| **Backups that are checked** | Every nightly backup is restored into a scratch database and verified before it is uploaded: 7 of 7 nights in the last week. A restore drill from the S3 copy passed on the server | [08](projects/08-disaster-recovery-autopilot) |
-| **Gates that stop things** | The Trivy gate failed its first real run on four fixable HIGH CVEs. The fix was removing the package installers, not suppressing the finding. 133 CI runs on `main`, 130 passed, and each of the 3 failures is explained | [01](projects/01-secure-cicd-pipeline) |
+| **Backups that are checked** | Every nightly backup is restored into a scratch database and verified before it is uploaded: all 32 nights still kept on dev (2026-11-13 to 2026-12-14) and 4 of 4 on production since 2026-12-11, none missing. A restore drill from the S3 copy passed on the server | [08](projects/08-disaster-recovery-autopilot) |
+| **Gates that stop things** | The Trivy gate failed its first real run on four fixable HIGH CVEs. The fix was removing the package installers, not suppressing the finding. 141 CI runs on `main`, 138 passed, and each of the 3 failures is explained | [01](projects/01-secure-cicd-pipeline) |
 
 **Not proven yet**, in the same plain terms: no real incident has happened; an Argo CD sync on a persistent cluster
-(it runs on a throwaway kind cluster in CI); production under real traffic (live at futin.app since 2026-12-10 with the closed test's accounts copied in, the Play closed-test build points at it, but its usage has not been measured); request-level numbers at real scale (the closed test sent 797 requests in a week); the app on iPhone and on more than one Android phone (it has been checked on one real Android phone); Google sign-in on a phone (it works on the web in production), Apple sign-in and a real
+(it runs on a throwaway kind cluster in CI); production under real traffic (live at futin.app since 2026-12-10, the Play closed-test build points at it, and it served 1,941 requests in its first four days, which is small); request-level numbers at real scale (4,584 requests across both environments in the week to 2026-12-13); the app on iPhone and on more than one Android phone (it has been checked on one real Android phone); Google sign-in on a phone (it works on the web in production), Apple sign-in and a real
 store purchase. The full list is [further down](#what-is-proven-and-what-is-not).
 
 ---
@@ -99,21 +99,23 @@ organizes pickup football matches. I own its infrastructure, delivery pipeline, 
 the work I want to do. It is **live on an AWS EC2 instance that I created and configured**, with Terraform
 adapted from component 02, and every push to `dev` is deployed to it by GitHub Actions. Test users are using it now
 (a closed test, not a public release). `dev` is the test and demo environment (since 2026-12-14 it is set to pause itself when idle and wake from a private link; applied, and it paused itself once on 2026-12-14; the wake-up is not yet timed); `main` is production, applied with Terraform on 2026-12-10
-and live at futin.app. It holds the closed test's accounts (copied from dev, counts checked); the Play closed-test build points at it. The Android app is in Google Play's closed test with 12 testers (since 2026-12-11); the iPhone app waits on an Apple developer account. The source is private; the
+and live at futin.app. It started with the closed test's accounts (copied from dev, counts checked) and has 20 accounts now; the Play closed-test build points at it. The Android app is in Google Play's closed test with 12 testers (since 2026-12-11); the iPhone app waits on an Apple developer account. The source is private; the
 architecture, the decisions and the evidence are public.
 
-| Measured on AWS, 7 days to 2026-12-07 | |
+| Measured on AWS, 7 days to 2026-12-13 (dev and production) | |
 |---|---|
-| Uptime (Route 53 HTTPS check, 16 locations) | 100% healthy |
-| Host CPU (`t3.micro`) | 3.4% average, 24.0% peak |
-| Requests | 797 requests from the closed test, 0 server errors, 97.5% under 250 ms (the target is 95%) |
-| Cost | About $0.49 a day, covered by AWS credits (measured with dev always on; it is now set to pause when idle) |
+| Uptime (Route 53 HTTPS check, 16 locations) | Dev 99.98% of samples healthy; production 100% healthy from 2026-12-11 (91.2% on launch day, 2026-12-10) |
+| Host CPU (`t3.micro`) | Dev 3.5% average, 29.9% peak; production 3.4% average, 48.0% peak |
+| Requests | 4,584 requests (dev 2,643, production 1,941), 0 server errors, 97.5% under 250 ms (the target is 95%) |
+| Cost | $17.30 of usage in 33 days, about $0.52 a day and about $0.98 with both servers, all covered by AWS credits (dev is now set to pause when idle; the saving is not measured yet) |
+| Backups | All 32 nightly backups still in S3 are verified on dev (kept 30 days) and 4 of 4 on production, none missing |
+| Alarms | 20, all OK on 2026-12-14; the only ones that fired were production's three at its bring-up on 2026-12-10, and no burn-rate alarm has fired |
 | Outage drill, 2026-11-30 | Alarm fired after 8 min 6 s; site back about 5 s after the API was restarted |
 | Load test, 2026-11-30 | About 113,000 requests, 0 errors, p99 25 ms (cheap read routes only) |
-| Tests | 352 API and 227 mobile, CI green on `main` on 2026-12-13 |
+| Tests | 361 API and 229 mobile, CI green on `dev` on 2026-12-14 |
 | Pen test, 2026-12-08 (production stack on a development PC, not AWS) | 119 of 119 attacks blocked (sign-in, access between groups, injection, uploads, races, exposure), 0 server errors |
 
-**Not yet proven:** request-level numbers at real scale (the closed test sent 797 requests in a week), an alert for a real outage, production under real users, and the
+**Not yet proven:** request-level numbers at real scale (4,584 requests in a week across both environments), an alert for an outage that affected users, production under a larger group of users, and the
 app on iPhone and on more than one Android phone.
 
 → [What I did as the DevOps engineer, the full evidence, the cost decision, what CI and the first deploy caught, and what is not yet proven](showcase/4-fut-in.md)
@@ -164,7 +166,7 @@ ran, in GitHub Actions, on the real AWS server or locally. Anything not yet run 
 [FutIn](#4--applied-futin-private-product-deployed) is a deployed product that reuses these components.
 These pieces run today on the instance I created and configured, and the checks behind them pass in that product's
 CI and deploy. That is evidence for the practices, not for the eight folders above, which are unchanged: FutIn's
-versions are adapted copies in a private repository, and its deployed environment is `dev`.
+versions are adapted copies in a private repository, and its deployed environments are `dev` and production.
 
 | Component | Used in FutIn | Not used there |
 |---|---|---|
@@ -175,7 +177,7 @@ versions are adapted copies in a private repository, and its deployed environmen
 | [05](projects/05-ai-reliability-platform) AI reliability | Nothing yet: its ECS Fargate, ALB and autoscaling Terraform is planned for FutIn once it reaches 5,000 users | Everything today |
 | [06](projects/06-self-service-platform) Developer platform | Nothing yet: its per-service environment module is planned for FutIn once it reaches 5,000 users | Everything today |
 | [07](projects/07-sre-reliability-lab) SRE lab | The game-day method (hypothesis, injection, observation, verdict, follow-ups). Two game days ran on a development PC (crashes, memory runaway, spoofed addresses, load, then damaged backups and broken live data), and a third drill ran on the AWS server on 2026-11-30 (stopping the API, plus a load test). One finding is live: a CloudWatch low-CPU-credits alarm on the instance | The chaos runner and simulator code |
-| [08](projects/08-disaster-recovery-autopilot) DR autopilot | The ideas, adjusted into shell scripts and **deployed on the instance** (a verified backup with a manifest every night at 03:15 UTC from 2026-11-12): restore every backup into a scratch database, verify checksum and row counts, refuse suspect data, a restore drill before any real restore; CI proves the refusals on every push. A drill from the S3 copy has passed on the server, and an alarm fires if no verified backup reaches S3 for 26 hours. Also runbooks per alarm, RPO/RTO, a postmortem template | The `drpilot` service as written (its logic runs as the shell scripts instead); no real incident has happened, so no postmortem has been written from one |
+| [08](projects/08-disaster-recovery-autopilot) DR autopilot | The ideas, adjusted into shell scripts and **deployed on the instance** (a verified backup with a manifest every night at 03:15 UTC from 2026-11-12; 32 nights are still in S3 and all pass, and production has 4 since 2026-12-11): restore every backup into a scratch database, verify checksum and row counts, refuse suspect data, a restore drill before any real restore; CI proves the refusals on every push. A drill from the S3 copy has passed on the server, and an alarm fires if no verified backup reaches S3 for 26 hours. Also runbooks per alarm, RPO/RTO, a postmortem template | The `drpilot` service as written (its logic runs as the shell scripts instead); no real incident has happened, so no postmortem has been written from one |
 
 Live status of all eight pipelines:
 
@@ -192,18 +194,18 @@ Live status of all eight pipelines:
 
 | Pipeline | Runs | Passed | Typical duration |
 |---|---|---|---|
-| 01 Secure CI/CD | 15 | 14 | 2m 03s |
-| 02 AWS platform (Terraform) | 23 | 22 | 37s |
+| 01 Secure CI/CD | 17 | 16 | 2m 07s |
+| 02 AWS platform (Terraform) | 24 | 23 | 37s |
 | 03 Kubernetes GitOps | 15 | 14 | 27s |
 | 04 Observability | 11 | 11 | 16s |
-| 05 AI reliability | 18 | 18 | 1m 16s |
-| 06 Developer platform | 16 | 16 | 21s |
-| 07 SRE lab | 13 | 13 | 44s |
-| 08 DR autopilot | 22 | 22 | 1m 14s |
+| 05 AI reliability | 20 | 20 | 1m 18s |
+| 06 Developer platform | 17 | 17 | 21s |
+| 07 SRE lab | 14 | 14 | 44s |
+| 08 DR autopilot | 23 | 23 | 1m 13s |
 
-Measured on 2026-12-09 from the GitHub Actions API: completed (passed or failed) runs on `main`, duration from run
+Measured on 2026-12-14 from the GitHub Actions API: completed (passed or failed) runs on `main`, duration from run
 start to last update, typical = median of the passing runs. Cancelled runs are not counted. Pipelines only run when
-their own folder changes. One hundred and thirty-three runs, one hundred and thirty passed. The three failures:
+their own folder changes. One hundred and forty-one runs, one hundred and thirty-eight passed. The three failures:
 - pipeline 01's first run on 2026-10-26, the Trivy gate catching fixable HIGH findings (described in project 1);
 - pipeline 02 on 2026-11-23, when its TFLint step could not download its plugin because GitHub rate-limited the
   anonymous request (that step now authenticates);
