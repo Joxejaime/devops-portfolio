@@ -30,10 +30,14 @@ architecture and the decisions are public here, and the source is available on r
   over OIDC and SSM, with no SSH and no stored cloud keys, and ends in an HTTPS smoke test.
 - **Brought production up (2026-12-10).** Applied it from `main`, fixed the two first deploys that stopped at the pre-deploy
   backup, copied the closed test's accounts from dev and compared 13 of 13 table counts before taking a verified backup.
+  The new alarms fired as designed while it came up, with nobody on it yet: `app-down` for 25 minutes (20:20 to 20:45
+  UTC), `cpu-credits-low` for 55 minutes (the host's CPU credits ran out on launch day) and `backup-missing` for 3 hours,
+  until verified backups started arriving in S3.
 - **Made it observable.** Two written SLOs, an uptime probe, request counts reported every minute and CloudWatch alarms (20 across dev and production, all OK when I read AWS on
-  2026-12-14), twelve of them error-budget burn alarms.
+  2026-12-14), twelve of them error-budget burn alarms. Alarm emails go to several addresses.
 - **Made data loss detectable.** Each nightly backup is restored into a scratch database and checked against a SHA-256 and
-  exact row counts before it is uploaded: 7 of 7 nights verified in the week to 2026-12-07.
+  exact row counts before it is uploaded: all 32 nightly backups still in S3 verified on dev (2026-11-13 to 2026-12-14, no night missing; backups are kept 30 days) and
+  4 of 4 on production (2026-12-11 to 2026-12-14).
 - **Tested failure on the real server.** On 2026-11-30 I stopped the API on purpose: the alarm fired after 8 min 6 s and the
   site was back about 5 s after the restart. A read-only load test sent about 113,000 requests with 0 errors.
 - **Made dev pause itself when idle (applied 2026-12-14, first pause observed the same day).** After 120 minutes without app requests the dev
@@ -45,33 +49,47 @@ architecture and the decisions are public here, and the source is available on r
   requests were at about 06:35 UTC, the server took a backup at 08:45:03 UTC (a 725,847-byte dump whose manifest says
   `checks=passed`, with the table row counts) and the instance was `stopped` when I read AWS at 08:52, about 2 hours 10
   minutes after the last request. The wake-up has not been timed.
-- **Kept it cheap and safe.** Dev cost about $0.47 a day while it ran all day, covered by AWS credits, and a budget and cost anomaly monitor email
+- **Kept it cheap and safe.** The first 33 days cost $17.30 of usage, about $0.52 a day, all covered by AWS credits; with production added,
+  the last three days ran about $0.98 a day. A budget and cost anomaly monitor email
   me before spend drifts; Trivy, gitleaks and Checkov gates; a pen test on 2026-12-08 found and fixed a race, then blocked 119 of 119 attacks (on a development
   PC, not AWS).
 
 ## Measured on AWS
 
-CloudWatch, Route 53 and Cost Explorer, 7 days to 2026-12-07, with test users on the app:
+CloudWatch, Route 53, Cost Explorer and S3, read on 2026-12-14 for the 7 days 2026-12-07 to 2026-12-13 (UTC days). Dev ran
+all week; production has run since 2026-12-10 20:19 UTC, so it has 4 of the 7 days. The closed test moved from dev to
+production on 2026-12-11.
 
 | Measure | Result |
 |---|---|
-| Uptime (Route 53 HTTPS check on `/health`, 16 locations) | 100% healthy for all 7 days |
-| Host CPU (`t3.micro`) | 3.4% average, 24.0% peak |
-| CPU credits | Full at about 288 the whole week, so the burstable host never ran short |
-| Instance and system status checks | 0 failures |
-| Requests (the API's own counts in CloudWatch) | 797 requests, 0 server errors (5xx), 20 slower than 250 ms: 97.5% under 250 ms against a 95% target |
-| CloudWatch alarms | All 11 on dev OK on 2026-12-08: the 5 host and service alarms (app down, backup missing, CPU credits, instance check, system check) and the 6 error-budget burn alarms. Read again on 2026-12-14, after dev was set to pause itself: 20 alarms, all OK, 9 on dev (its app-down and backup-missing alarms are gone) and 11 on production |
-| Nightly backups | Verified and uploaded 7 nights out of 7 (each restored and checked before upload) |
-| Cost | $12.75 of usage from 2026-11-11 to 2026-12-07, about $0.47 a day ($3.43 in the last 7 days) (EC2, its public IPv4 address, EBS, Route 53 and the probe), all covered by AWS credits; $0 paid against the budget ($20 then, $35 since 2026-12-13) |
+| Uptime, dev (Route 53 HTTPS check on `/health`, 16 locations, and a 5-minute probe) | 99.98% of health-check samples healthy and 2,015 of 2,016 probes up; the one gap was on 2026-12-11. Dev's checks were removed on 2026-12-14 when it was set to pause itself, so this is the last week they cover |
+| Uptime, production | The Route 53 check was 100% healthy every day from 2026-12-11 to 2026-12-14 (91.2% on launch day, 2026-12-10, while the first deploys failed). One of the 864 probes from 2026-12-11 to 2026-12-13 failed, on 2026-12-13 at 06:15 UTC, during deploys to production at 06:01 and 06:19; the alarm needs two in a row, so it did not fire. I have not proven the deploys were the cause |
+| Host CPU (`t3.micro`) | Dev 3.5% average, 29.9% peak; production 3.4% average, 48.0% peak (both peaks on 2026-12-11) |
+| CPU credits | Dev never fell below 287.7 (full is 288). Production's ran out on launch day (the `cpu-credits-low` alarm fired for 55 minutes), had a daily minimum of 29.5 on 2026-12-11 and 214.4 on 2026-12-12, and stayed at or above 287.9 on 2026-12-13 |
+| Instance and system status checks | 0 failures on both servers |
+| Requests (the API's own counts in CloudWatch) | 4,584 requests (dev 2,643, production 1,941), 0 server errors (5xx), 115 slower than 250 ms: 97.5% under 250 ms against a 95% target (dev 97.7%, production 97.2%) |
+| CloudWatch alarms | 20 alarms, all OK on 2026-12-14: 9 on dev (host checks, CPU credits and the six error-budget burn alarms) and 11 on production (those plus `app-down` and `backup-missing`). The only state changes since 2026-12-07 were production's three bring-up alarms above; no burn-rate alarm changed state. Dev's `app-down` and `backup-missing` alarms were removed on 2026-12-14 with its uptime checks |
+| Nightly backups | All 32 nights still in S3 on dev (2026-11-13 to 2026-12-14; backups expire after 30 days) and 4 of 4 on production (2026-12-11 to 2026-12-14), none missing. Every backup manifest since 2026-12-06 reads `checks=passed`: 51 on dev (which also backs up before each deploy and before pausing) and 28 on production |
+| Cost | $17.30 of usage from 2026-11-11 to 2026-12-13, about $0.52 a day, all covered by AWS credits; $0 paid against the budget ($20 then, $35 since 2026-12-13). The 7 days cost $5.04: EC2 compute $2.58, VPC (which carries the public IPv4 addresses) $1.22, EBS and other EC2 $0.53, CloudWatch $0.33, Route 53 $0.30, Cost Explorer queries $0.09. The last three days, with both servers, ran about $0.98 each, so about $29 a month at that rate with dev always on, which dev's new pausing should lower. I have not measured that yet |
+| Delivery pipeline (private repository, since 2026-12-07) | 72 push pipelines on `dev` and `main`: 41 deploys to dev and 22 to production succeeded, and the two first production deploys failed (2026-12-10). 7 pipeline runs failed in total: the Trivy gate on fixable HIGH vulnerabilities (2 CI runs, 2026-12-07, fixed by upgrading the image's Alpine packages), the deploy over SSM on production (2 CI runs, 2026-12-10, the two first deploys above) and a mobile typecheck on the ad banner commit (2 CI runs, 2026-12-11, a test mock's signature, fixed in the next commit). The seventh was the IaC scan step of the Infrastructure workflow on 2026-12-07; I have not written up its cause |
 
-Closed-test usage, counted in the database on 2026-12-08 without the demo group and its 12 fictional players: 9 accounts,
-5 groups, 7 matches, 13 sign-ups and 15 guest places. (The 2026-11-28 count of 21 accounts included those 12 demo
-players.)
+Usage per day, counted from the API's own request metric (dev's figures include its demo traffic):
 
-Since 2026-11-30 the API's request counts (requests, 5xx responses and
-responses slower than 250 ms) are also sent to CloudWatch every minute, and six burn-rate alarms watch them; the endpoint
-itself stays off the internet. The first full week of them is in the table above; at about 110 requests a day it is too
-little traffic to judge the SLOs.
+| Day (UTC) | Dev requests | Production requests | Slower than 250 ms |
+|---|---|---|---|
+| 2026-12-07 | 660 | not live | 18 |
+| 2026-12-08 | 737 | not live | 15 |
+| 2026-12-09 | 982 | not live | 21 |
+| 2026-12-10 | 8 | 14 | 0 |
+| 2026-12-11 | 203 | 1,058 | 46 |
+| 2026-12-12 | 13 | 761 | 12 |
+| 2026-12-13 | 40 | 108 | 3 |
+
+Production's database, counted in the verified backup taken at 2026-12-14 03:15 UTC (demo mode is refused there, so these
+are real accounts): 20 accounts, 8 groups, 9 matches, 18 sign-ups and 8 guest places, and no ratings yet. It started
+with the 9 accounts and 7 matches copied from dev on 2026-12-11, had 18 accounts a day later and 20 from the evening of
+2026-12-12. Dev's database (21 accounts, 7 groups, 10 matches, 83 ratings at its last backup) is not usage: it holds the
+showroom's demo players and demo data.
 
 ## The drill on 2026-11-30
 
@@ -159,9 +177,10 @@ attempt was discarded because it never connected (the script did not send the TL
 
 ## Not yet proven
 
-- **Request-level numbers at real scale.** The closed test sent 797 requests in the week to 2026-12-07, with 0 errors,
-  which is too little to judge the SLOs or the burn-rate alarms.
-- **A real outage.** The `app-down` alarm exists since 2026-11-28 and fired in the drill above, never for a real outage. It is
+- **Request-level numbers at real scale.** The two environments together served 4,584 requests in the week to 2026-12-13, with 0
+  server errors, which is too little to judge the SLOs or the burn-rate alarms.
+- **A real outage.** The `app-down` alarm exists since 2026-11-28. It fired in the drill above and on production's own bring-up
+  on 2026-12-10 (before anyone used it), never for an outage that affected users. It is
   built on an in-region probe because the Route 53 health check's alarm would have to live in us-east-1, which my
   organization's region policy blocks.
 - **Burn-rate alarms firing.** The six alarms are deployed and report `OK` with real traffic behind them, but no error ratio
@@ -171,8 +190,8 @@ attempt was discarded because it never connected (the script did not send the TL
 - **Production under real users.** Production has deployed from `main` since 2026-12-10 and holds the closed test's
   data, copied from `dev` that day (9 accounts, 5 groups, 7 matches; the count of every table was compared, then a
   verified backup). The app is not publicly released: production's web shows the home page, the legal pages and
-  "open in FutIn" links, with the web app unlisted, and the Google Play closed-test build points at it. Its usage under
-  those testers has not been measured.
+  "open in FutIn" links, with the web app unlisted, and the Google Play closed-test build points at it. Its usage is small
+  and measured above (1,941 requests in 4 days, 20 accounts, 18 sign-ups); I have not measured it under a larger group.
 - **Dev pausing itself, beyond one pause.** It is applied and paused once on 2026-12-14 (see above), but the wake-up from
   the private link has not been timed, and one pause says nothing about a week of them or about the cost saved. The
   measured figures on this page were taken before it, with dev always on.
@@ -183,18 +202,19 @@ attempt was discarded because it never connected (the script did not send the TL
 
 ## What CI and the pipeline have proven
 
-- **CI**, green on `main` on 2026-12-13, when it also deployed production: API lint, typecheck and
-  352 tests; mobile typecheck, lint and 227 tests; hadolint; gitleaks; the Trivy image gate; a production-stack smoke
+- **CI**, green on `dev` on 2026-12-14 (commit 6b08ee6, the latest I read): API lint, typecheck and
+  361 tests; mobile typecheck, lint and 229 tests; hadolint; gitleaks; the Trivy image gate; a production-stack smoke
   test; a database-encryption check; and backup drills that refuse a damaged backup and broken live data.
-- **Infrastructure workflow**, green on 2026-11-30: `terraform fmt`, a wiring check, `validate` for the bootstrap, dev and
-  prod environments, TFLint, and Checkov with 0 failed checks (386 passed, 52 skipped, each skip with a written reason).
-  The most recent apply, on 2026-11-30 through the Actions pipeline, added the six burn-rate alarms (6 to add, 0 to change,
-  0 to destroy).
+- **Infrastructure workflow**, green on 2026-12-14: `terraform fmt`, a wiring check, `validate` for the bootstrap, dev and
+  prod environments, TFLint, and Checkov with 0 failed checks (425 passed, 64 skipped, each skip with a written reason).
+  The most recent applies, on 2026-12-14 through the Actions pipeline, added the self-pausing setup to dev (13 to add: the start link's API, Lambda and token; 1 to change: the
+  deploy role's policy; 10 to destroy: dev's uptime probe, its Route 53 health check and its `app-down` and `backup-missing`
+  alarms) and then changed one resource (0 to add, 0 to destroy).
 - **The deploy job** has run end to end: image build and SBOM, push to ECR, deploy over SSM through the OIDC role, and an
   HTTPS smoke test against the running server that checks `/health`, the request ID header and that `/metrics` is not public.
 - **Running on AWS** since 2026-11-11: a restore drill that downloads the newest backup from S3 and checks it (15 tables,
   row counts matching the manifest); an alarm when no verified backup reaches S3 for 26 hours; a Route 53 HTTPS health
-  check on `/health` from 16 locations; CloudWatch alarms for host and OS failure and low CPU credits; alarm, budget and
+  check on `/health` from 16 locations (production's now; dev's was removed on 2026-12-14); CloudWatch alarms for host and OS failure and low CPU credits; alarm, budget and
   cost-anomaly emails. Added 2026-11-28: the uptime probe and its `app-down` alarm.
 
 ## How the platform is built
@@ -214,12 +234,14 @@ attempt was discarded because it never connected (the script did not send the TL
 ## The cost decision
 
 One server at about $14 a month (including the uptime check) instead of ECS, a load balancer and a NAT gateway at
-$40–50+ before there are users. Measured since the server started on 2026-11-11: a steady $0.47 a day (to 2026-12-07), which is
-about $14 a month, so the estimate held. It is a deliberate first-deployment choice, scaled up once real users need the capacity:
+$40–50+ before there are users. Measured since the dev server started on 2026-11-11: $0.49 to $0.52 a day with one server (2026-12-07 to 2026-12-09),
+which is about $15 a month, so the estimate held. Production, a second server like dev, brought the last three days to
+about $0.98 a day. It is a deliberate first-deployment choice, scaled up once real users need the capacity:
 the image, settings and backups carry over unchanged when traffic justifies moving to ECS and RDS, and the conditions for
 that move are written down in advance. A $35 monthly budget and a cost anomaly monitor, both in Terraform, email me before
 spend drifts. Since 2026-12-14 dev is also set to stop when nobody uses it, which should lower its compute cost; I have not
-measured by how much. The $35 budget is confirmed in AWS.
+measured by how much. The $35 budget is confirmed in AWS, and no money has been paid against it: credits covered all $17.30
+of usage to 2026-12-13.
 
 ## The product behind it
 

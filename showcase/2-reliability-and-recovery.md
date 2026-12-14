@@ -58,9 +58,9 @@ build artifacts. In 05's CI drill the primary provider fails every call, all req
 fallback, `PrimaryProviderCircuitOpen` fires 65 s after the fault and resolves after recovery. The 180-request run quoted
 above was the first, local run, and its evidence is committed.
 
-**On AWS:** 08 runs in [FutIn](../README.md#4--applied-futin-private-product-deployed)'s AWS account, adjusted to one server: the restore-and-verify backups run as shell
+**On AWS:** 08 runs in [FutIn](../README.md#4--applied-futin-private-product-deployed)'s AWS account, adjusted to one server per environment: the restore-and-verify backups run as shell
 scripts every night, upload to S3 and raise a CloudWatch alarm if no verified backup arrives for 26 hours, and a
-restore drill from the S3 copy has passed on the server. 05's Terraform (ECS Fargate, ALB, autoscaling) is planned for FutIn once it reaches 5,000 users.
+restore drill from the S3 copy has passed on the server. Read on 2026-12-14: all 32 nightly backups still in S3 are verified on dev (2026-11-13 to 2026-12-14, kept 30 days) and 4 of 4 on production (since 2026-12-11), none missing. 05's Terraform (ECS Fargate, ALB, autoscaling) is planned for FutIn once it reaches 5,000 users.
 
 ## Not proven
 
