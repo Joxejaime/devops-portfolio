@@ -36,13 +36,15 @@ architecture and the decisions are public here, and the source is available on r
   exact row counts before it is uploaded: 7 of 7 nights verified in the week to 2026-12-07.
 - **Tested failure on the real server.** On 2026-11-30 I stopped the API on purpose: the alarm fired after 8 min 6 s and the
   site was back about 5 s after the restart. A read-only load test sent about 113,000 requests with 0 errors.
-- **Made dev pause itself when idle (applied 2026-12-14, no pause seen yet).** After 120 minutes without app requests the dev
+- **Made dev pause itself when idle (applied 2026-12-14, first pause observed the same day).** After 120 minutes without app requests the dev
   server takes a backup and stops; the disk, data and address are kept. A small Lambda behind a private start link starts it
   again in about 2 to 3 minutes, a push to `dev` starts a paused server before deploying, and the deploy role gained only
   `ec2:StartInstances` on that one instance. Dev has no uptime check or backup-missing alarm in this mode, because they
   would fire every night; production keeps them. I read AWS on 2026-12-14: the wake Lambda and its start-link parameter exist, dev's uptime check and
-  backup-missing alarm are gone, and production still has its own. No stop or start has happened yet, so a pause and
-  wake cycle is still unmeasured.
+  backup-missing alarm are gone, and production still has its own. The first pause came the same morning: the last app
+  requests were at about 06:35 UTC, the server took a backup at 08:45:03 UTC (a 725,847-byte dump whose manifest says
+  `checks=passed`, with the table row counts) and the instance was `stopped` when I read AWS at 08:52, about 2 hours 10
+  minutes after the last request. The wake-up has not been timed.
 - **Kept it cheap and safe.** Dev cost about $0.47 a day while it ran all day, covered by AWS credits, and a budget and cost anomaly monitor email
   me before spend drifts; Trivy, gitleaks and Checkov gates; a pen test on 2026-12-08 found and fixed a race, then blocked 119 of 119 attacks (on a development
   PC, not AWS).
@@ -171,9 +173,9 @@ attempt was discarded because it never connected (the script did not send the TL
   verified backup). The app is not publicly released: production's web shows the home page, the legal pages and
   "open in FutIn" links, with the web app unlisted, and the Google Play closed-test build points at it. Its usage under
   those testers has not been measured.
-- **Dev pausing itself.** It is applied (I read AWS on 2026-12-14: the wake Lambda, its start-link parameter and the lower
-  alarm count are there), but dev was still running and AWS's audit log showed no stop or start in the two days to that
-  read, so no pause and wake-up has been timed. The measured figures on this page were taken before it, with dev always on.
+- **Dev pausing itself, beyond one pause.** It is applied and paused once on 2026-12-14 (see above), but the wake-up from
+  the private link has not been timed, and one pause says nothing about a week of them or about the cost saved. The
+  measured figures on this page were taken before it, with dev always on.
 - **The app on iPhone, and on more than one Android phone.** Version 6 opens and runs on one real Android phone and is in Google Play's closed test.
   Sign in with Google works with the real provider on the web in production (2026-12-12) but has not been tried on a
   phone; Sign in with Apple is tested only against locally signed test tokens, and the paid
