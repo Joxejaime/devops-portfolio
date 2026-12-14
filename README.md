@@ -6,6 +6,13 @@ Platform, and SRE where the job is reliability engineering rather than the pager
 
 I'm a part-time freelance DevOps and cloud consultant since 2023 and co-founder and technical lead of FutIn, which I built and run on AWS. I came from a tech support background, which is why I care about alerts worth waking someone for, runbooks that get used and recovery that has been tested. This repository says plainly what has been run and what has only been written; the [full About me](#about-me) is further down.
 
+**In 30 seconds**
+
+- **Live on AWS:** FutIn runs on Terraform-built servers for dev and production (futin.app since 2026-12-10), deployed by GitHub Actions through keyless OIDC and SSM, with no SSH and no stored keys. 22 production deploys passed in four days.
+- **Measured, week to 2026-12-13:** 4,584 requests, 0 server errors, 97.5% under 250 ms, 20 alarms all OK, every nightly backup restored and checked before upload ([numbers and sources](showcase/4-fut-in.md#measured-on-aws)).
+- **Failures written up:** an outage drill on 2026-11-30 (alarm fired after 8 min 6 s) and production's launch-day alarms ([postmortem](showcase/evidence/postmortem-2026-12-10-production-bring-up.md)).
+- **Not proven:** an outage that affected real users, an Argo CD sync on a persistent cluster, and scale beyond about 20 accounts ([the full list](#what-is-proven-and-what-is-not)).
+
 **Three projects covering the path from a commit to a deployed service, staying up under failure, and
 recovering with evidence.** Built as eight self-contained components, each with its own tests, docs, diagrams and
 CI pipeline. All eight run on GitHub Actions and the latest run of each passes; the three failures in their history
