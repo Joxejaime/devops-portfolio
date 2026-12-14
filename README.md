@@ -98,7 +98,7 @@ The same practices on a real product I co-founded: **FutIn** (formerly Juega App
 organizes pickup football matches. I own its infrastructure, delivery pipeline, monitoring, backups and drills, which is
 the work I want to do. It is **live on an AWS EC2 instance that I created and configured**, with Terraform
 adapted from component 02, and every push to `dev` is deployed to it by GitHub Actions. Test users are using it now
-(a closed test, not a public release). `dev` is the test and demo environment (since 2026-12-14 it is set to pause itself when idle and wake from a private link; applied and read in AWS, no pause seen yet); `main` is production, applied with Terraform on 2026-12-10
+(a closed test, not a public release). `dev` is the test and demo environment (since 2026-12-14 it is set to pause itself when idle and wake from a private link; applied, and it paused itself once on 2026-12-14; the wake-up is not yet timed); `main` is production, applied with Terraform on 2026-12-10
 and live at futin.app. It holds the closed test's accounts (copied from dev, counts checked); the Play closed-test build points at it. The Android app is in Google Play's closed test with 12 testers (since 2026-12-11); the iPhone app waits on an Apple developer account. The source is private; the
 architecture, the decisions and the evidence are public.
 
