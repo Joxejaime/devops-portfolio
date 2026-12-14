@@ -46,7 +46,7 @@ API: `GET /healthz`, `GET /readyz`, `GET /metrics`, `GET|POST /api/deployments`.
 | Scan fails the build on HIGH/CRITICAL with fix available (`ignore-unfixed`) | Blocks actionable risk without making the pipeline unusable over unfixable base-image findings. |
 | Sign and attest by **digest**, not tag | Tags are mutable; a digest identifies exactly what was built. |
 | `workflow_run`-free, single workflow | Easier to read and review than chained workflows. |
-| Actions pinned to major versions | Readable now; the next hardening step is pinning to commit SHAs (Dependabot keeps them current). |
+| Actions pinned to commit SHAs | A tag can be moved to different code, a SHA cannot; the version stays in a comment and Dependabot keeps both current. |
 
 ## Verification status
 | Check | Status |
