@@ -28,8 +28,8 @@ architecture and the decisions are public here, and the source is available on r
   OIDC role, and production applies only from `main`.
 - **Built the delivery pipeline.** Every push to `dev` is linted, tested, scanned (hadolint, gitleaks, Trivy) and deployed
   over OIDC and SSM, with no SSH and no stored cloud keys, and ends in an HTTPS smoke test.
-- **Brought production up (2026-12-10).** Applied it from `main`, fixed the two first deploys that stopped at the pre-deploy
-  backup, copied the closed test's accounts from dev and compared 13 of 13 table counts before taking a verified backup.
+- **Brought production up (2026-12-10).** Applied it from `main`, fixed the two deploys after the first one, which stopped at the pre-deploy
+  backup (written up in the [postmortem](evidence/postmortem-2026-12-10-production-bring-up.md)), copied the closed test's accounts from dev and compared 13 of 13 table counts before taking a verified backup.
   The new alarms fired as designed while it came up, with nobody on it yet: `app-down` for 25 minutes (20:20 to 20:45
   UTC), `cpu-credits-low` for 55 minutes (the host's CPU credits ran out on launch day) and `backup-missing` for 3 hours,
   until verified backups started arriving in S3.
@@ -71,7 +71,7 @@ production on 2026-12-11.
 | CloudWatch alarms | 20 alarms, all OK on 2026-12-14: 9 on dev (host checks, CPU credits and the six error-budget burn alarms) and 11 on production (those plus `app-down` and `backup-missing`). The only state changes since 2026-12-07 were production's three bring-up alarms above; no burn-rate alarm changed state. Dev's `app-down` and `backup-missing` alarms were removed on 2026-12-14 with its uptime checks |
 | Nightly backups | All 32 nights still in S3 on dev (2026-11-13 to 2026-12-14; backups expire after 30 days) and 4 of 4 on production (2026-12-11 to 2026-12-14), none missing. Every backup manifest since 2026-12-06 reads `checks=passed`: 51 on dev (which also backs up before each deploy and before pausing) and 28 on production |
 | Cost | $17.30 of usage from 2026-11-11 to 2026-12-13, about $0.52 a day, all covered by AWS credits; $0 paid against the budget ($20 then, $35 since 2026-12-13). The 7 days cost $5.04: EC2 compute $2.58, VPC (which carries the public IPv4 addresses) $1.22, EBS and other EC2 $0.53, CloudWatch $0.33, Route 53 $0.30, Cost Explorer queries $0.09. The last three days, with both servers, ran about $0.98 each, so about $29 a month at that rate with dev always on, which dev's new pausing should lower. I have not measured that yet |
-| Delivery pipeline (private repository, since 2026-12-07) | 72 push pipelines on `dev` and `main`: 41 deploys to dev and 22 to production succeeded, and the two first production deploys failed (2026-12-10). 7 pipeline runs failed in total: the Trivy gate on fixable HIGH vulnerabilities (2 CI runs, 2026-12-07, fixed by upgrading the image's Alpine packages), the deploy over SSM on production (2 CI runs, 2026-12-10, the two first deploys above) and a mobile typecheck on the ad banner commit (2 CI runs, 2026-12-11, a test mock's signature, fixed in the next commit). The seventh was the IaC scan step of the Infrastructure workflow on 2026-12-07; I have not written up its cause |
+| Delivery pipeline (private repository, since 2026-12-07) | 72 push pipelines on `dev` and `main`: 41 deploys to dev and 22 to production succeeded, and the second and third production deploys failed (2026-12-10; the first and the fourth passed). 7 pipeline runs failed in total: the Trivy gate on fixable HIGH vulnerabilities (2 CI runs, 2026-12-07, fixed by upgrading the image's Alpine packages), the deploy over SSM on production (2 CI runs, 2026-12-10, the two deploys above) and a mobile typecheck on the ad banner commit (2 CI runs, 2026-12-11, a test mock's signature, fixed in the next commit). The seventh was the IaC scan step of the Infrastructure workflow on 2026-12-07; I have not written up its cause |
 
 Usage per day, counted from the API's own request metric (dev's figures include its demo traffic):
 
@@ -156,7 +156,8 @@ attempt was discarded because it never connected (the script did not send the TL
   left a group with two owners in 29 of 30 runs. The handover now checks the owner again inside the locked transaction
   (1 owner in 30 of 30 runs), and a test sends two at once.
 
-- The first two deploys to production stopped at the backup that runs before every deploy. The script loaded the
+- The second and third deploys to production stopped at the backup that runs before every deploy (the first had passed; the
+  [postmortem](evidence/postmortem-2026-12-10-production-bring-up.md) has the timeline). The script loaded the
   server's settings file as shell code, and the sender address `FutIn <no-reply@futin.app>` (spaces, `<` and `>`) is a
   syntax error there. The fix reads the file as plain text, and the CI stack drill now uses a sender like production's,
   so the next one fails in CI and not in a deploy. The nightly backup and the metrics report load the file the same
