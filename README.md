@@ -98,7 +98,7 @@ The same practices on a real product I co-founded: **FutIn** (formerly Juega App
 organizes pickup football matches. I own its infrastructure, delivery pipeline, monitoring, backups and drills, which is
 the work I want to do. It is **live on an AWS EC2 instance that I created and configured**, with Terraform
 adapted from component 02, and every push to `dev` is deployed to it by GitHub Actions. Test users are using it now
-(a closed test, not a public release). `dev` is the test environment and runs the closed test; `main` is production, applied with Terraform on 2026-12-10
+(a closed test, not a public release). `dev` is the test and demo environment (since 2026-12-13 it is set to pause itself when idle and wake from a private link; written, not yet shown applied); `main` is production, applied with Terraform on 2026-12-10
 and live at futin.app. It holds the closed test's accounts (copied from dev, counts checked); the Play closed-test build points at it. The Android app is in Google Play's closed test with 12 testers (since 2026-12-11); the iPhone app waits on an Apple developer account. The source is private; the
 architecture, the decisions and the evidence are public.
 
@@ -107,7 +107,7 @@ architecture, the decisions and the evidence are public.
 | Uptime (Route 53 HTTPS check, 16 locations) | 100% healthy |
 | Host CPU (`t3.micro`) | 3.4% average, 24.0% peak |
 | Requests | 797 requests from the closed test, 0 server errors, 97.5% under 250 ms (the target is 95%) |
-| Cost | About $0.49 a day, covered by AWS credits |
+| Cost | About $0.49 a day, covered by AWS credits (measured with dev always on; it is now set to pause when idle) |
 | Outage drill, 2026-11-30 | Alarm fired after 8 min 6 s; site back about 5 s after the API was restarted |
 | Load test, 2026-11-30 | About 113,000 requests, 0 errors, p99 25 ms (cheap read routes only) |
 | Tests | 352 API and 227 mobile, CI green on `main` on 2026-12-13 |
