@@ -36,7 +36,13 @@ architecture and the decisions are public here, and the source is available on r
   exact row counts before it is uploaded: 7 of 7 nights verified in the week to 2026-12-07.
 - **Tested failure on the real server.** On 2026-11-30 I stopped the API on purpose: the alarm fired after 8 min 6 s and the
   site was back about 5 s after the restart. A read-only load test sent about 113,000 requests with 0 errors.
-- **Kept it cheap and safe.** Dev costs about $0.47 a day, covered by AWS credits, and a budget and cost anomaly monitor email
+- **Made dev pause itself when idle (written 2026-12-13, not yet measured).** After 120 minutes without app requests the dev
+  server takes a backup and stops; the disk, data and address are kept. A small Lambda behind a private start link starts it
+  again in about 2 to 3 minutes, a push to `dev` starts a paused server before deploying, and the deploy role gained only
+  `ec2:StartInstances` on that one instance. Dev has no uptime check or backup-missing alarm in this mode, because they
+  would fire every night; production keeps them. This is in the code and the repository's docs, and I have not yet shown
+  that it was applied to AWS or measured a pause and wake cycle.
+- **Kept it cheap and safe.** Dev cost about $0.47 a day while it ran all day, covered by AWS credits, and a budget and cost anomaly monitor email
   me before spend drifts; Trivy, gitleaks and Checkov gates; a pen test on 2026-12-08 found and fixed a race, then blocked 119 of 119 attacks (on a development
   PC, not AWS).
 
@@ -51,7 +57,7 @@ CloudWatch, Route 53 and Cost Explorer, 7 days to 2026-12-07, with test users on
 | CPU credits | Full at about 288 the whole week, so the burstable host never ran short |
 | Instance and system status checks | 0 failures |
 | Requests (the API's own counts in CloudWatch) | 797 requests, 0 server errors (5xx), 20 slower than 250 ms: 97.5% under 250 ms against a 95% target |
-| CloudWatch alarms | All 11 OK on 2026-12-08: the 5 host and service alarms (app down, backup missing, CPU credits, instance check, system check) and the 6 error-budget burn alarms |
+| CloudWatch alarms | All 11 OK on 2026-12-08, before dev was set to pause itself: the 5 host and service alarms (app down, backup missing, CPU credits, instance check, system check) and the 6 error-budget burn alarms. The pausing change (2026-12-13) removes dev's uptime check and backup-missing alarm in code, so a new count would be lower once it is applied |
 | Nightly backups | Verified and uploaded 7 nights out of 7 (each restored and checked before upload) |
 | Cost | $12.75 of usage from 2026-11-11 to 2026-12-07, about $0.47 a day ($3.43 in the last 7 days) (EC2, its public IPv4 address, EBS, Route 53 and the probe), all covered by AWS credits; $0 paid against the budget ($20 then, $35 since 2026-12-13) |
 
@@ -164,6 +170,9 @@ attempt was discarded because it never connected (the script did not send the TL
   verified backup). The app is not publicly released: production's web shows the home page, the legal pages and
   "open in FutIn" links, with the web app unlisted, and the Google Play closed-test build points at it. Its usage under
   those testers has not been measured.
+- **Dev pausing itself.** The idle stop, the start link and the player studio on `dev.futin.app` are merged to `dev` (2026-12-13 and
+  2026-12-14), but applying infrastructure is a manual run, and I have not read AWS since to confirm it, nor timed a
+  pause and a wake-up. The measured figures on this page were taken before it, with dev always on.
 - **The app on iPhone, and on more than one Android phone.** Version 6 opens and runs on one real Android phone and is in Google Play's closed test.
   Sign in with Google works with the real provider on the web in production (2026-12-12) but has not been tried on a
   phone; Sign in with Apple is tested only against locally signed test tokens, and the paid
@@ -206,7 +215,8 @@ $40–50+ before there are users. Measured since the server started on 2026-11-1
 about $14 a month, so the estimate held. It is a deliberate first-deployment choice, scaled up once real users need the capacity:
 the image, settings and backups carry over unchanged when traffic justifies moving to ECS and RDS, and the conditions for
 that move are written down in advance. A $35 monthly budget and a cost anomaly monitor, both in Terraform, email me before
-spend drifts.
+spend drifts. Since 2026-12-13 dev is also set to stop when nobody uses it, which should lower its compute cost; I have not
+measured by how much.
 
 ## The product behind it
 
@@ -219,6 +229,7 @@ These are the app's own features, listed for context. The operations work above 
 | Ads | One small AdMob banner on Home and the group table, phone only: non-personalised requests, content rating capped at PG, and Google's consent form in the EU and UK. Store builds show nothing until real ad ids are set, and test builds show Google's test ad. The Android and iPhone AdMob apps, with a banner unit each, exist in an approved account but wait for a public store listing, so no real ad has been served. Plus is meant to remove the ads, which is not built yet |
 | Fair teams | A pure function splits players by position, then spreads the strongest of each position so both teams end level on average strength. Strength comes from received ratings (this group first, then everywhere, recent matches weighted a little more) nudged by recent results. Measured over 400 simulated groups (not real matches yet): average gap between teams 0.19 points, against 1.27 without it. The randomizer is optional and admins can still change teams by hand |
 | Sign-in with Google and Apple | The API checks the provider's signature, issuer, audience, expiry and nonce, and keeps only the provider's stable id. A provider login links to an existing account only when that account's email was confirmed, so registering someone's address first cannot take the account over. Accounts without a password confirm deletion with the provider |
+| Showroom and language | Since 2026-12-13 the app starts in Spanish for everyone, with a switch to English. On a computer, `dev.futin.app` shows the brand beside a phone running the real app, with post and story sized views for screenshots. A player studio there creates and edits demo players, matches and ratings and can reset the demo; it exists only in demo mode and touches only demo accounts |
 | Privacy by design | Profile photos are small, stored in the database (so backups cover them) and visible only to people who share a group. Share cards are drawn on the phone and show only the player's own numbers; the predicted win chance used for balancing is never shown or returned |
 
 `TypeScript` `Fastify` `PostgreSQL` `Expo` `Docker Compose` `Caddy` `Terraform` `AWS` `GitHub Actions` `SLOs`
