@@ -48,7 +48,8 @@ architecture and the decisions are public here, and the source is available on r
   backup-missing alarm are gone, and production still has its own. The first pause came the same morning: the last app
   requests were at about 06:35 UTC, the server took a backup at 08:45:03 UTC (a 725,847-byte dump whose manifest says
   `checks=passed`, with the table row counts) and the instance was `stopped` when I read AWS at 08:52, about 2 hours 10
-  minutes after the last request. The wake-up has not been timed.
+  minutes after the last request. One wake-up was timed later that day, by a deploy that found the server stopped: `/health`
+  answered 200 about 31 s after the pipeline step that starts it (the private link itself was not timed).
 - **Kept it cheap and safe.** The first 33 days cost $17.30 of usage, about $0.52 a day, all covered by AWS credits; with production added,
   the last three days ran about $0.98 a day. A budget and cost anomaly monitor email
   me before spend drifts; Trivy, gitleaks and Checkov gates; a pen test on 2026-12-08 found and fixed a race, then blocked 119 of 119 attacks (on a development
@@ -123,6 +124,23 @@ routes are cheap reads: sign-in (slow password hashing), writes and database-hea
 alarms are deployed and evaluating but have not fired, because real traffic never reached their thresholds. The first load
 attempt was discarded because it never connected (the script did not send the TLS hostname Caddy needs).
 
+## Measured by hand on 2026-12-14
+
+| Measure | Result |
+|---|---|
+| Restore drill on production | The newest backup, downloaded from S3 into a scratch database: checksum matched, data checks clean, exact row counts matched for 19 tables; restore 2 s, whole drill 12 s. Live data was not touched and the three health checks made during it answered 200 |
+| Errors during a deploy (dev) | One deploy, probed from outside: about 7 s of 502 while the containers were replaced. One server means a deploy is not zero-downtime |
+| Waking the paused dev server (dev) | 200 about 31 s after the pipeline started it, one run |
+
+## The next environment, built and switched off
+
+The step after one server is written for FutIn in Terraform and applied to dev with its switch off: an ECS cluster and
+task definitions, roles, security groups and a target group (23 added, 0 changed, 0 destroyed; none of these are billed).
+Switching it on adds an Application Load Balancer, PostgreSQL on RDS, an autoscaling Fargate service and a task that
+restores the newest verified backup into RDS and compares every table's row count. **It has never been switched on**, so
+the service, the database and that restore task are unproven; production has no copy of it yet, and the pipeline does not
+deploy to it.
+
 ## What CI and the first real deploy caught, rather than me
 
 - A production check rejected 23.7% of valid random JWT secrets, so about one deploy in four would not have started.
@@ -165,6 +183,10 @@ attempt was discarded because it never connected (the script did not send the TL
 - The second failure showed that the pre-deploy backup ran the old scripts already on the server, because the fixed ones
   arrive with the deploy that runs after it. The deploy now unpacks the release's own backup scripts first.
 
+- The first push of the next environment left 18 open Checkov findings, in a pipeline where the scan only reports.
+  Reading the count caught it: two were fixed (database log export, tags copied to snapshots) and the rest got a written
+  reason, back to 0 open.
+
 - The first count check after copying the closed test into production printed one table and then "ALL COUNTS MATCH".
   A command inside the `while read` loop had consumed the rest of the counts file from standard input. The one-line
   output gave it away; the check was rewritten to read the file on its own descriptor and then compared 13 of 13 tables.
@@ -193,8 +215,10 @@ attempt was discarded because it never connected (the script did not send the TL
   verified backup). The app is not publicly released: production's web shows the home page, the legal pages and
   "open in FutIn" links, with the web app unlisted, and the Google Play closed-test build points at it. Its usage is small
   and measured above (1,941 requests in 4 days, 20 accounts, 18 sign-ups); I have not measured it under a larger group.
-- **Dev pausing itself, beyond one pause.** It is applied and paused once on 2026-12-14 (see above), but the wake-up from
-  the private link has not been timed, and one pause says nothing about a week of them or about the cost saved. The
+- **The next environment running.** It is applied with its switch off; the load balancer, the Fargate service, RDS and the
+  restore into RDS have never run.
+- **Dev pausing itself, beyond one pause.** It is applied, paused and was woken once on 2026-12-14 (see above); the wake-up
+  from the private link has not been timed, and one pause says nothing about a week of them or about the cost saved. The
   measured figures on this page were taken before it, with dev always on.
 - **The app on iPhone, and on more than one Android phone.** Version 6 opens and runs on one real Android phone and is in Google Play's closed test.
   Sign in with Google works with the real provider on the web in production (2026-12-12) but has not been tried on a
@@ -203,11 +227,11 @@ attempt was discarded because it never connected (the script did not send the TL
 
 ## What CI and the pipeline have proven
 
-- **CI**, green on `dev` on 2026-12-14 (commit 6b08ee6, the latest I read): API lint, typecheck and
+- **CI**, green on `dev` on 2026-12-14 (commit 21b7c79, the latest I read): API lint, typecheck and
   361 tests; mobile typecheck, lint and 229 tests; hadolint; gitleaks; the Trivy image gate; a production-stack smoke
   test; a database-encryption check; and backup drills that refuse a damaged backup and broken live data.
 - **Infrastructure workflow**, green on 2026-12-14: `terraform fmt`, a wiring check, `validate` for the bootstrap, dev and
-  prod environments, TFLint, and Checkov with 0 failed checks (425 passed, 64 skipped, each skip with a written reason).
+  prod environments, TFLint, and Checkov with 0 failed checks (566 passed, 80 skipped, each skip with a written reason).
   The most recent applies, on 2026-12-14 through the Actions pipeline, added the self-pausing setup to dev (13 to add: the start link's API, Lambda and token; 1 to change: the
   deploy role's policy; 10 to destroy: dev's uptime probe, its Route 53 health check and its `app-down` and `backup-missing`
   alarms) and then changed one resource (0 to add, 0 to destroy).
@@ -239,7 +263,7 @@ $40–50+ before there are users. Measured since the dev server started on 2026-
 which is about $15 a month, so the estimate held. Production, a second server like dev, brought the last three days to
 about $0.98 a day. It is a deliberate first-deployment choice, scaled up once real users need the capacity:
 the image, settings and backups carry over unchanged when traffic justifies moving to ECS and RDS, and the conditions for
-that move are written down in advance. A $35 monthly budget and a cost anomaly monitor, both in Terraform, email me before
+that move are written down in advance; the environment to move to is now built and switched off. A $35 monthly budget and a cost anomaly monitor, both in Terraform, email me before
 spend drifts. Since 2026-12-14 dev is also set to stop when nobody uses it, which should lower its compute cost; I have not
 measured by how much. The $35 budget is confirmed in AWS, and no money has been paid against it: credits covered all $17.30
 of usage to 2026-12-13.
