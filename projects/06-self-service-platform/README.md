@@ -18,7 +18,16 @@ flowchart LR
     S[(All service.yaml files)] -->|platformctl catalog| C[Service catalog]
 ```
 
-> **Schematics:** [all diagrams for this project](docs/schematics/README.md) (golden path, policy engine, reliability tiers, Terraform module, service catalog).
+![One command to a compliant service](docs/schematics/01-golden-path.svg)
+
+<sub>Source: [`01-golden-path.mmd`](docs/schematics/01-golden-path.mmd) · [all schematics](docs/schematics/README.md)</sub>
+
+![Policy rules, each with a stable ID](docs/schematics/02-policy-engine.svg)
+
+<sub>Source: [`02-policy-engine.mmd`](docs/schematics/02-policy-engine.mmd) · [all schematics](docs/schematics/README.md)</sub>
+
+Also drawn: [reliability tiers](docs/schematics/03-reliability-tiers.svg), [Terraform module](docs/schematics/04-terraform-module.svg) (not applied),
+[service catalog](docs/schematics/05-service-catalog.svg) and [delivery pipeline](docs/schematics/06-delivery-pipeline.svg).
 
 ## Try it (about a minute, Python 3.11+, needs `pyyaml` and `jinja2`)
 

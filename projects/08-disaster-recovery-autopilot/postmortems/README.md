@@ -6,6 +6,12 @@ output, the facts the restore reported, and whether the declared RTO and RPO wer
 impact and action-item owners are left as `TODO (human)`, because an automation that guesses a root cause produces
 confident fiction.
 
+## `evaluations/`
+
+[FutIn, 2026-12-10](evaluations/futin-2026-12-10.md): three real CloudWatch alarms replayed through drpilot, and its drafts compared with
+the postmortem I had written by hand. The times were right, the explanation was missing, and "time to detect 0.0s" was wrong.
+The alarm times come from CloudWatch's history, the payloads were written for the replay, and no user was affected that day.
+
 ## `drills/`
 
 Drafts produced by `make drills`, which destroys a real (throwaway) PostgreSQL database three different ways and

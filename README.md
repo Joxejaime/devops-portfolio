@@ -9,7 +9,7 @@ I'm a part-time freelance DevOps and cloud consultant since 2023 and co-founder 
 **In 30 seconds**
 
 - **Live on AWS:** FutIn runs on Terraform-built servers for dev and production (futin.app since 2026-12-10), deployed by GitHub Actions through keyless OIDC and SSM, with no SSH and no stored keys. 22 production deploys passed in four days.
-- **Measured, week to 2026-12-13:** 4,584 requests, 0 server errors, 97.5% under 250 ms, 20 alarms all OK, every nightly backup restored and checked before upload ([numbers and sources](showcase/4-fut-in.md#measured-on-aws)).
+- **Measured, week to 2026-12-13:** 4,584 requests, 0 server errors, 97.5% under 250 ms, 20 alarms all OK, every nightly backup restored and checked before upload. The next week was quieter: 1,109 requests, 0 server errors, 98.4% under 250 ms ([numbers and sources](showcase/4-fut-in.md#measured-on-aws)).
 - **Failures written up:** an outage drill on 2026-11-30 (alarm fired after 8 min 6 s) and production's launch-day alarms ([postmortem](showcase/evidence/postmortem-2026-12-10-production-bring-up.md)).
 - **Not proven:** an outage that affected real users, an Argo CD sync on a persistent cluster, and scale beyond about 20 accounts ([the full list](#what-is-proven-and-what-is-not)).
 
@@ -30,6 +30,9 @@ runs live on AWS using several of them.
 | **Alerts tested like code** | Burn-rate alerts are generated from one SLO file. CI injects 50% errors into a real Prometheus stack: the alert fires 180 s later and reaches the pager route. The same method runs on FutIn, where twelve burn-rate alarms (six on dev, six on production) are deployed and none has fired; real traffic is still too low | [04](projects/04-observability-slo) |
 | **Keyless AWS delivery** | OIDC instead of stored keys, one role per environment, a plan on every push and a manual apply inside a GitHub Environment. Applied to a real AWS account. The first apply and the first deploy each failed on something `validate` cannot see; both fixes are written up | [02](projects/02-aws-terraform-platform) |
 | **Backups that are checked** | Every nightly backup is restored into a scratch database and verified before it is uploaded: all 32 nights still kept on dev (2026-11-13 to 2026-12-14) and 4 of 4 on production since 2026-12-11, none missing. A restore drill from the S3 copy passed on the server | [08](projects/08-disaster-recovery-autopilot) |
+| **Real numbers, judged** | FutIn's week of traffic put through 07's error-budget maths: 50% of the latency allowance used, and two gaps found (with so little traffic, production's fast burn alarm could judge only 5% of the time, and no alarm watches latency) | [SLO report](projects/07-sre-reliability-lab/reports/futin-slo-2026-12-07_13.md) |
+| **A tool tested against a real event** | Production's three launch-day alarms, replayed through 08 with their real times. The durations were right; "time to detect 0.0s" was wrong. Checking it also showed that my own postmortem had misread the CPU credit alarm, now corrected | [Evaluation](projects/08-disaster-recovery-autopilot/postmortems/evaluations/futin-2026-12-10.md) |
+| **Decisions written down** | Four decision records and a capacity and cost model, with what would change each choice | [Records](showcase/decisions/README.md), [model](showcase/capacity-and-cost.md) |
 | **Gates that stop things** | The Trivy gate failed its first real run on four fixable HIGH CVEs. The fix was removing the package installers, not suppressing the finding. 141 CI runs on `main`, 138 passed, and each of the 3 failures is explained | [01](projects/01-secure-cicd-pipeline) |
 
 **Not proven yet**, in the same plain terms: no real incident has happened; an Argo CD sync on a persistent cluster
@@ -44,12 +47,12 @@ Nothing here is claimed unless it has been run. Each component README has its ow
 
 - **[01](projects/01-secure-cicd-pipeline) Secure CI/CD.** Trivy gate caught four fixable HIGH CVEs on its first run; image published by digest with a keyless cosign signature and provenance. *Ran on:* GitHub Actions; gate structure reused in FutIn.
 - **[02](projects/02-aws-terraform-platform) AWS platform.** Keyless OIDC deploy and plan/apply pipeline applied to a real AWS account (adapted, in FutIn); 7 `terraform test` runs. *Ran on:* GitHub Actions; real AWS. *Not yet proven:* The ECS Fargate and multi-AZ layout has never been applied.
-- **[03](projects/03-k8s-gitops) Kubernetes GitOps.** Argo CD sync and self-heal with the published image on a throwaway kind cluster; `cosign verify` of the published image. *Ran on:* GitHub Actions. *Not yet proven:* A persistent cluster; the `promote` job end to end (its last step is blocked by a repository setting).
+- **[03](projects/03-k8s-gitops) Kubernetes GitOps.** Argo CD sync and self-heal with the published image on a throwaway kind cluster; `cosign verify` of the published image. *Ran on:* GitHub Actions. *Not yet proven:* A persistent cluster.
 - **[04](projects/04-observability-slo) Observability.** A real injected fault fires the burn-rate alert in 180 s and it reaches the pager route; 8 rule scenarios; the SLO method runs on FutIn. *Ran on:* GitHub Actions; FutIn (CloudWatch). *Not yet proven:* No alarm has fired on real traffic; metrics and alerts only, no logs or tracing.
 - **[05](projects/05-ai-reliability-platform) AI reliability.** With the primary provider failing 100% of calls, 100% of requests were still answered through the fallback and the circuit closed by itself. *Ran on:* GitHub Actions. *Not yet proven:* Providers are mocks; its Terraform has not been applied.
 - **[06](projects/06-self-service-platform) Developer platform.** Scaffold, validate and generated-tests round trip; every policy rule has a mutation test. *Ran on:* GitHub Actions. *Not yet proven:* Its Terraform has not been applied.
-- **[07](projects/07-sre-reliability-lab) SRE lab.** One SLO file drives the rules; 34 tests including live chaos experiments; the game-day method is used on FutIn. *Ran on:* GitHub Actions; method on FutIn. *Not yet proven:* The chaos runner has not run against AWS.
-- **[08](projects/08-disaster-recovery-autopilot) DR autopilot.** 92 tests against a real PostgreSQL; three recovery drills with committed postmortem drafts; its backup ideas run on FutIn as shell scripts. *Ran on:* GitHub Actions; FutIn. *Not yet proven:* The `drpilot` service itself is not deployed; no real incident, so no real postmortem.
+- **[07](projects/07-sre-reliability-lab) SRE lab.** One SLO file drives the rules; 43 tests including live chaos experiments; the game-day method is used on FutIn. *Ran on:* GitHub Actions; method on FutIn. *Not yet proven:* The chaos runner has not run against AWS.
+- **[08](projects/08-disaster-recovery-autopilot) DR autopilot.** 93 tests against a real PostgreSQL; three recovery drills with committed postmortem drafts; its backup ideas run on FutIn as shell scripts. *Ran on:* GitHub Actions; FutIn. *Not yet proven:* The `drpilot` service itself is not deployed. No outage has affected users; its drafts were [compared with FutIn's one hand-written postmortem](projects/08-disaster-recovery-autopilot/postmortems/evaluations/futin-2026-12-10.md).
 
 Fuller tables (the checks that ran, what FutIn reuses, CI run counts) are in [Evidence in detail](#evidence-in-detail).
 
@@ -99,7 +102,7 @@ same rules audit any existing repository by rule ID.
 
 ## 4 · Applied: FutIn (private product, deployed)
 
-[![FutIn architecture: clients reach Caddy, the API and PostgreSQL on one EC2 host per environment (dev and production); GitHub Actions pushes to ECR through OIDC and deploys over SSM; nightly backups go to S3](showcase/schematics/4-pickup-football.svg)](showcase/4-fut-in.md)
+[![FutIn architecture: clients reach Caddy, the API and PostgreSQL on one EC2 host per environment (dev and production); GitHub Actions pushes to ECR through OIDC and deploys over SSM; nightly backups go to S3; CloudWatch watches both and emails alarms](showcase/schematics/4-pickup-football.svg)](showcase/4-fut-in.md)
 
 The same practices on a real product I co-founded: **FutIn** (formerly Juega App), a free iOS and Android app that
 organizes pickup football matches. I own its infrastructure, delivery pipeline, monitoring, backups and drills, which is
@@ -109,14 +112,27 @@ adapted from component 02, and every push to `dev` is deployed to it by GitHub A
 and live at futin.app. It started with the closed test's accounts (copied from dev, counts checked) and has 20 accounts now; the Play closed-test build points at it. The Android app is in Google Play's closed test with 12 testers (since 2026-12-11); the iPhone app waits on an Apple developer account. The source is private; the
 architecture, the decisions and the evidence are public.
 
-| Measured on AWS, 7 days to 2026-12-13 (dev and production) | |
+<!-- scorecard:summary -->
+| AWS, 2026-12-13 to 2026-12-19 (read 2026-12-20) | |
+|---|---|
+| Requests | 1,109 (dev 379, production 730) |
+| Server errors (5xx) | 0 |
+| Under 250 ms | 98.4% (the target is 95%) |
+| Host CPU, dev | 3.6% average, 27.7% peak |
+| Host CPU, production | 3.4% average, 38.9% peak |
+| Alarms in `OK` | 20 of 20 on 2026-12-20 |
+| Nightly backups in S3, dev | 26 of 26 verified (2026-11-19 to 2026-12-14) |
+| Nightly backups in S3, production | 10 of 10 verified (2026-12-11 to 2026-12-20) |
+| AWS usage for the period | $5.18 (the last day can still grow) |
+<!-- /scorecard:summary -->
+
+<sub>This table is generated from a [dated snapshot](scripts/scorecard/README.md), and CI fails when the two disagree.</sub>
+
+| Also measured | |
 |---|---|
 | Uptime (Route 53 HTTPS check, 16 locations) | Dev 99.98% of samples healthy; production 100% healthy from 2026-12-11 (91.2% on launch day, 2026-12-10) |
-| Host CPU (`t3.micro`) | Dev 3.5% average, 29.9% peak; production 3.4% average, 48.0% peak |
-| Requests | 4,584 requests (dev 2,643, production 1,941), 0 server errors, 97.5% under 250 ms (the target is 95%) |
-| Cost | $17.30 of usage in 33 days, about $0.52 a day and about $0.98 with both servers, all covered by AWS credits (dev is now set to pause when idle; the saving is not measured yet) |
-| Backups | All 32 nightly backups still in S3 are verified on dev (kept 30 days) and 4 of 4 on production, none missing |
-| Alarms | 20, all OK on 2026-12-14; the only ones that fired were production's three at its bring-up on 2026-12-10, and no burn-rate alarm has fired |
+| Cost | $17.30 of usage in 33 days, about $0.52 a day and about $0.98 with both servers, all covered by AWS credits (dev is now set to pause when idle; which saves at most about $0.29 a day) |
+| Alarms that have fired | Production's three at its bring-up on 2026-12-10. No burn-rate alarm has fired |
 | Outage drill, 2026-11-30 | Alarm fired after 8 min 6 s; site back about 5 s after the API was restarted |
 | Load test, 2026-11-30 | About 113,000 requests, 0 errors, p99 25 ms (cheap read routes only) |
 | Tests | 361 API and 229 mobile, CI green on `dev` on 2026-12-14 |
@@ -165,8 +181,8 @@ ran, in GitHub Actions, on the real AWS server or locally. Anything not yet run 
 | [04](projects/04-observability-slo) Observability | Drift check, promtool config and rule checks, 8 alert-rule scenarios, amtool, compose validation; a live stack where an injected fault fires `AvailabilityFastBurn` and the alert reaches the pager route (CI job `stack_drill.py`; one earlier run recorded in `docs/evidence/e2e-run.md`) | GitHub Actions |
 | [05](projects/05-ai-reliability-platform) AI reliability | 46 unit and end-to-end tests, image build and scan, Terraform checks; a compose-stack drill in which the primary provider's outage opens the circuit and fires the alert (the first drill ran locally and its evidence is committed) | GitHub Actions |
 | [06](projects/06-self-service-platform) Developer platform | 32 tests, scaffold → validate → generated-tests round trip, Terraform checks | GitHub Actions |
-| [07](projects/07-sre-reliability-lab) SRE lab | Lint, SLO validation, 34 tests including live chaos experiments, promtool rule checks | GitHub Actions |
-| [08](projects/08-disaster-recovery-autopilot) DR autopilot | Lint, playbook validation, 92 pytest tests (91 pass and 1 is skipped on GitHub's runners, which cannot bind IPv6 loopback) against a real PostgreSQL 16 server, three recovery drills with their postmortem drafts committed | GitHub Actions |
+| [07](projects/07-sre-reliability-lab) SRE lab | Lint, SLO validation, 43 tests including live chaos experiments, promtool rule checks | GitHub Actions |
+| [08](projects/08-disaster-recovery-autopilot) DR autopilot | Lint, playbook validation, 93 pytest tests (92 pass and 1 is skipped on GitHub's runners, which cannot bind IPv6 loopback) against a real PostgreSQL 16 server, three recovery drills with their postmortem drafts committed | GitHub Actions |
 
 ### Running live in FutIn
 
@@ -217,7 +233,8 @@ their own folder changes. One hundred and forty-one runs, one hundred and thirty
 - pipeline 02 on 2026-11-23, when its TFLint step could not download its plugin because GitHub rate-limited the
   anonymous request (that step now authenticates);
 - pipeline 03 on 2026-11-30, the first manual `promote` run: it verified the signature and pinned the image digest, then
-  could not open its pull request because the repository setting that lets Actions create pull requests is off.
+  could not open its pull request because the repository setting that lets Actions create pull requests was off. With the
+  setting on, the 2026-12-20 run opened [#141](https://github.com/Joxejaime/devops-portfolio/pull/141) by itself.
 
 The latest run of every pipeline passes.
 
@@ -226,17 +243,16 @@ The latest run of every pipeline passes.
 Applied and running in FutIn's AWS account, adjusted to what the product needs today
 ([section 4](#4--applied-futin-private-product-deployed)). From 02: the VPC module (with NAT and flow logs made
 optional), the state bucket and OIDC bootstrap and the keyless deploy role, with every push to `dev` deployed through
-them; one server takes the place of the ECS service and multi-AZ layout until the written scale-up conditions are met. That next
+them; one server takes the place of the ECS service and multi-AZ layout until the [written scale-up conditions](showcase/capacity-and-cost.md#when-i-will-move-to-ecs-and-rds) are met. That next
 stage (ECS Fargate, load balancer and RDS) is built in FutIn, was rehearsed once on dev and is kept switched off.
 From 08: the restore-and-verify backups, the S3 copy and its alarm, and the restore drill, run on the server as shell
 scripts. 05's and 06's Terraform is next, planned for FutIn once it reaches 5,000 users.
 
 ### Not proven anywhere yet in these eight components
 
-An Argo CD sync on a persistent cluster (a sync, self-heal and a running pod on a throwaway kind cluster run in CI) and the
-manual `promote` job of 03 end to end: it ran once on `main` (verified the signature and wrote the image digest into the dev
-overlay), but could not open its own pull request because the repository setting that lets Actions create pull requests is
-off, so I opened that one by hand (#106, merged after the kind job passed with that digest). Signing is proven (the `publish`
+An Argo CD sync on a persistent cluster (a sync, self-heal and a running pod on a throwaway kind cluster run in CI). 03's
+manual `promote` job now runs end to end: on 2026-12-20 it verified the signature, pinned the digest and opened its own pull
+request, [#141](https://github.com/Joxejaime/devops-portfolio/pull/141), merged the same day after its checks passed. Signing is proven (the `publish`
 job of 01 passes on `main`), and so is verification: 03's `verify-published-image` job runs `cosign verify` against the
 newest image 01 published on `main`.
 [`projects/00-start-here/docs/PORTFOLIO-GUIDE.md`](projects/00-start-here/docs/PORTFOLIO-GUIDE.md) is the plan
@@ -267,7 +283,7 @@ devops-portfolio/
 │   ├── 07-sre-reliability-lab/         slogen, chaos runner, demo service, game days
 │   └── 08-disaster-recovery-autopilot/ drpilot, playbooks, data checks, postmortem drafts
 ├── .github/workflows/                  one workflow per component, path-filtered to its folder
-└── scripts/                            diagram rendering, offline verification
+└── scripts/                            diagram rendering, offline verification, living scorecard
 ```
 
 GitHub only runs workflows from the repository root, so each pipeline lives in

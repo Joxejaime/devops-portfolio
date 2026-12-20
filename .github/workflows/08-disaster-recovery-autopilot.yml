@@ -55,6 +55,8 @@ jobs:
         run: python -m drpilot drill --scenario all --out "$RUNNER_TEMP/postmortems"
       - name: Replay a sample Alertmanager incident
         run: python -m drpilot replay examples/replica-lag-firing.json examples/replica-lag-resolved.json --state "$RUNNER_TEMP/state" --postmortems "$RUNNER_TEMP/postmortems"
+      - name: Replay FutIn's production alarms of 2026-12-10
+        run: python -m drpilot replay examples/futin-2026-12-10/*.json --state "$RUNNER_TEMP/futin-state" --postmortems "$RUNNER_TEMP/postmortems/futin-2026-12-10"
       - name: Upload the postmortem drafts this run generated
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

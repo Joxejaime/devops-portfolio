@@ -84,6 +84,7 @@ if need ruff "ruff lint (07)"; then
 fi
 run "SLO definitions valid" bash -c "cd $D && python3 -m slogen check slo/*.yaml"
 run "generated alert rules up to date" in_dir $D python3 -m slogen generate slo/shop-api.yaml -o generated/shop-api.rules.yml --check
+run "real-traffic SLO report up to date" in_dir $D python3 scripts/real_traffic_report.py --check
 run "config consistency (07)" in_dir $D python3 -I scripts/validate_configs.py
 run "tests incl. live chaos runs (07)" in_dir $D python3 -m unittest discover -s tests -t . -v
 if need promtool "promtool check rules (07)"; then run "promtool check rules (07)" promtool check rules $D/generated/shop-api.rules.yml; fi
@@ -102,6 +103,10 @@ if need promtool "promtool check rules (08)"; then run "promtool check rules (08
 echo "== supply chain"
 run "actions SHA-pinned, dependencies ==" python3 -I scripts/check_supply_chain.py
 run "supply-chain guard mutation tests" in_dir scripts python3 -m unittest test_check_supply_chain
+
+echo "== scorecard"
+run "scorecard tests" in_dir scripts/scorecard python3 -m unittest test_scorecard
+run "pages agree with the newest snapshot" python3 scripts/scorecard/render.py --check
 
 echo "== schematics and workflows"
 if need mmdc "schematics compile"; then

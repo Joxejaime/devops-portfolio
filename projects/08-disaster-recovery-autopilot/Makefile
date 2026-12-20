@@ -34,7 +34,10 @@ drills: drill drill-poisoned drill-fail ## All three drills
 replay: ## Replay a sample Alertmanager incident offline (no playbook matches: shows the escalation path)
 	$(PY) -m drpilot replay examples/replica-lag-firing.json examples/replica-lag-resolved.json --state state/incidents --postmortems state/postmortems
 
+replay-futin: ## Replay FutIn's three production alarms of 2026-12-10 (see postmortems/evaluations/)
+	$(PY) -m drpilot replay examples/futin-2026-12-10/*.json --state state/futin/incidents --postmortems state/futin/postmortems
+
 serve: ## Run the webhook receiver on :9095 (set DRPILOT_TOKEN to require a bearer token)
 	$(PY) -m drpilot serve --port 9095 --state state/incidents --postmortems state/postmortems
 
-.PHONY: help install test test-all lint check drill drill-poisoned drill-fail drills replay serve
+.PHONY: help install test test-all lint check drill drill-poisoned drill-fail drills replay replay-futin serve

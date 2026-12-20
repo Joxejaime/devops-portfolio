@@ -1,0 +1,87 @@
+{
+  "read_on": "2026-12-20",
+  "source": "collected",
+  "source_note": "Written by scripts/scorecard/collect.py from CloudWatch, Cost Explorer and S3.",
+  "period": {
+    "first_day": "2026-12-13",
+    "last_day": "2026-12-19"
+  },
+  "requests": {
+    "days": [
+      {
+        "day": "2026-12-13",
+        "dev": 40,
+        "production": 108,
+        "slow": 3
+      },
+      {
+        "day": "2026-12-14",
+        "dev": 339,
+        "production": 49,
+        "slow": 12
+      },
+      {
+        "day": "2026-12-15",
+        "dev": null,
+        "production": 350,
+        "slow": 2
+      },
+      {
+        "day": "2026-12-16",
+        "dev": null,
+        "production": 178,
+        "slow": 1
+      },
+      {
+        "day": "2026-12-17",
+        "dev": null,
+        "production": 5,
+        "slow": 0
+      },
+      {
+        "day": "2026-12-18",
+        "dev": null,
+        "production": 33,
+        "slow": 0
+      },
+      {
+        "day": "2026-12-19",
+        "dev": null,
+        "production": 7,
+        "slow": 0
+      }
+    ],
+    "server_errors": 0
+  },
+  "cpu_percent": {
+    "dev": {
+      "average": 3.6,
+      "peak": 27.7
+    },
+    "production": {
+      "average": 3.4,
+      "peak": 38.9
+    }
+  },
+  "alarms": {
+    "total": 20,
+    "ok": 20
+  },
+  "backups_verified": {
+    "dev": {
+      "nights": 26,
+      "verified": 26,
+      "first": "2026-11-19",
+      "last": "2026-12-14"
+    },
+    "production": {
+      "nights": 10,
+      "verified": 10,
+      "first": "2026-12-11",
+      "last": "2026-12-20"
+    }
+  },
+  "cost_usd": {
+    "period_total": 5.18
+  }
+}

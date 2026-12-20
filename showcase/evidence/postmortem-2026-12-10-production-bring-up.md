@@ -2,7 +2,8 @@
 
 **Status:** written 2026-12-14 from AWS alarm history, EC2 launch time, the GitHub Actions job times of the private
 repository and its commit history. No user was affected: production held no accounts until the closed test's data was
-copied in on 2026-12-11 at 03:23 UTC. This is a blameless write-up of what the new monitoring and the first deploys did on
+copied in on 2026-12-11 at 03:23 UTC. **Corrected on 2026-12-20:** the first version said production's CPU credits ran out. They did not; see
+"What did not work". This is a blameless write-up of what the new monitoring and the first deploys did on
 production's first day, not of an outage.
 
 ## Summary
@@ -47,9 +48,10 @@ first release kept serving.
 
 ## What did not work
 
-- Production's CPU credits ran out on its first day (the daily minimum was 0.0). The alarm fired as designed and the
-  balance recovered by itself; it was back at 287.9 or above on 2026-12-13. I did not isolate which step used the credits
-  (boot, image pulls or the first deploys), so I have not changed the instance size.
+- `cpu-credits-low` was a false alarm. A new T3 server starts with 0 CPU credits and earns them over time. The five-minute balance
+  (CloudWatch, read 2026-12-20) starts at 0 at 20:20 and only rises, passing the alarm's threshold of 10 at about 21:25; the alarm
+  cleared at 21:26. I first read the daily minimum of 0.0 as credits running out, without looking at the shape of the curve. Any new
+  server will raise this alarm in its first hour.
 - The two deploys failed on a problem CI could have caught: CI's stack drill used a plain sender address, not one with
   spaces and angle brackets like production's.
 - `backup-missing` stayed in `ALARM` until 23:50, nearly two hours after the first verified backup at 22:06. I have not
@@ -65,7 +67,7 @@ first release kept serving.
 
 ## Open
 
-- Whether to size the next new host so its first hour does not use all its CPU credits. Not decided.
+- How to stop `cpu-credits-low` firing on every new server, for example by ignoring the first 90 minutes after launch. Not decided.
 - Whether the first hour's alarms should be silenced for a new environment. I have not done it on purpose: a real failure
   during bring-up would be hidden too.
 

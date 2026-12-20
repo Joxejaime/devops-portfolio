@@ -1,4 +1,4 @@
-# Schematics: ai-reliability-platform
+# Schematics: 05-ai-reliability-platform
 
 Diagrams are Mermaid, so GitHub renders them inline below. Each also has a rendered `.svg` next to its
 `.mmd` source. The current `.svg` files were redrawn by hand and are the ones to keep; `python3 scripts/build_schematics.py --overwrite-svgs` would replace them with the Mermaid look.
@@ -179,42 +179,45 @@ flowchart TB
 
 ## Delivery pipeline (GitHub Actions)
 
-.github/workflows/05-ai-reliability-platform.yml at the repository root. The test and terraform jobs run on every push to main and pull request touching this project; the image job waits for tests. Only a tag named ai-reliability-platform-vX.Y.Z publishes to GHCR.
+.github/workflows/05-ai-reliability-platform.yml at the repository root. The test and terraform jobs run on every push to main and pull request touching this project; the image and stack jobs wait for tests. The stack job runs scripts/stack_drill.py, which fails the mock primary provider and checks the fallback, the dashboard and the alert. Only a tag named ai-reliability-platform-vX.Y.Z publishes to GHCR.
 
 ```mermaid
 %% title: Delivery pipeline (GitHub Actions)
-%% headline: Every change is linted, tested, scanned and validated
-%% takeaway: Tests, Terraform checks and a Trivy image scan run before anything is released.
-%% legend: entry=Trigger,app=Test job,guard=Terraform job,cloud=Image job,data=Release gate,ok=Done
-%% caption: .github/workflows/05-ai-reliability-platform.yml at the repository root. The test and terraform jobs run on every push to main and pull request touching this project; the image job waits for tests. Only a tag named ai-reliability-platform-vX.Y.Z publishes to GHCR.
+%% headline: Every change goes through a provider outage in CI
+%% takeaway: Tests, Terraform checks, an image scan and a live outage drill run before anything is released.
+%% legend: entry=Trigger,app=Test job,guard=Terraform job,cloud=Image job,obs=Stack drill,data=Release gate,ok=Done
+%% caption: .github/workflows/05-ai-reliability-platform.yml at the repository root. The test and terraform jobs run on every push to main and pull request touching this project; the image and stack jobs wait for tests. The stack job runs scripts/stack_drill.py, which fails the mock primary provider and checks the fallback, the dashboard and the alert. Only a tag named ai-reliability-platform-vX.Y.Z publishes to GHCR.
 flowchart TB
     trigger(["Push or pull request<br/>touching this project"])
-    test["Job: test<br/>ruff lint and format<br/>unit and end-to-end tests<br/>config validation<br/>compose file check"]
-    tf["Job: terraform<br/>fmt check<br/>init without backend<br/>validate"]
-    img["Job: image, after tests pass<br/>build the container<br/>Trivy image scan fails on HIGH or CRITICAL<br/>Trivy config scan, report only"]
+    test["Job: test<br/>lint, tests, config validation"]
+    tf["Job: terraform<br/>fmt, init without backend, validate"]
+    img["Job: image, after tests pass<br/>Trivy fails on HIGH or CRITICAL"]
+    stack["Job: stack, after tests pass<br/>provider-outage drill on the compose stack"]
     tag{{"Release tag?"}}
     release["Publish to GHCR<br/>provenance and SBOM"]
     done(["Checks complete"])
     trigger --> test
     trigger --> tf
-    test --> img
-    img --> tag
+    test --> img --> tag
+    test --> stack --> done
     tag -- yes --> release --> done
     tag -- no --> done
     tf --> done
 
-    classDef entry fill:#E0E7FF,stroke:#4F46E5,stroke-width:2.5px,color:#1E1B4B
-    classDef app fill:#DBEAFE,stroke:#2563EB,stroke-width:2.5px,color:#0B2A5B
-    classDef guard fill:#CCFBF1,stroke:#0D9488,stroke-width:2.5px,color:#04443F
-    classDef data fill:#FEF3C7,stroke:#D97706,stroke-width:2.5px,color:#5B3300
-    classDef ok fill:#DCFCE7,stroke:#16A34A,stroke-width:2.5px,color:#0B3D1E
-    classDef cloud fill:#FFEDD5,stroke:#EA580C,stroke-width:2.5px,color:#5A2300
+    classDef entry fill:#EEF2FF,stroke:#6366F1,stroke-width:2.5px,color:#1E1B4B
+    classDef app fill:#E6F0FF,stroke:#2563EB,stroke-width:2.5px,color:#0B2A5B
+    classDef guard fill:#E3F8F3,stroke:#0D9488,stroke-width:2.5px,color:#053F3A
+    classDef cloud fill:#FFEEDC,stroke:#EA580C,stroke-width:2.5px,color:#431407
+    classDef obs fill:#F0EAFF,stroke:#7C3AED,stroke-width:2.5px,color:#2E1065
+    classDef data fill:#FFF4D6,stroke:#D97706,stroke-width:2.5px,color:#4D2B00
+    classDef ok fill:#E2F8E8,stroke:#16A34A,stroke-width:2.5px,color:#06361A
     class trigger entry
     class test app
     class tf guard
-    class img cloud
+    class img,release cloud
+    class stack obs
     class tag data
-    class release,done ok
+    class done ok
 ```
 
 [SVG](05-delivery-pipeline.svg) · [source](05-delivery-pipeline.mmd)

@@ -1,0 +1,20 @@
+{
+  "version": "4",
+  "status": "resolved",
+  "alerts": [
+    {
+      "status": "resolved",
+      "labels": {
+        "alertname": "app-down",
+        "environment": "production",
+        "service": "futin"
+      },
+      "annotations": {
+        "summary": "app-down on FutIn production"
+      },
+      "startsAt": "2026-12-10T20:20:19.347Z",
+      "endsAt": "2026-12-10T20:45:19.345Z",
+      "fingerprint": "futin-production-app-down"
+    }
+  ]
+}

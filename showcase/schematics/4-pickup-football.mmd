@@ -12,3 +12,4 @@ flowchart LR
   gha[GitHub Actions<br/>dev on push, prod from main] -- OIDC, no stored keys --> ecr[ECR] --> api
   gha -- SSM Run Command --> caddy
   db -- nightly pg_dump --> s3[(S3 backups)]
+  aws -. every minute .-> cw[CloudWatch<br/>20 alarms on 2026-12-14] --> mail[Alarm email]

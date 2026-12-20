@@ -1,0 +1,24 @@
+%% title: Real-traffic SLO report
+%% headline: The same maths, on real traffic
+%% takeaway: One week of FutIn's requests, put through this lab's error-budget method.
+%% legend: cloud=AWS,obs=Metrics,data=Data,guard=Script,ok=Report,app=CI check,neutral=Findings
+%% caption: scripts/real_traffic_report.py applies this lab's burn-rate windows to one week of FutIn's real requests (2026-12-07 to 2026-12-13), read from CloudWatch through a read-only role. CI regenerates the report and fails if it differs. No burn-rate alarm has fired on real traffic.
+flowchart LR
+    futin["FutIn on AWS<br/>dev and production"] --> cw["CloudWatch<br/>one-minute data"] --> data[("Committed data file<br/>five-minute counts")]
+    data --> script["real_traffic_report.py"] --> report["SLO report"] --> found["4,584 requests, 0 server errors<br/>97.5% under 250 ms"]
+    ci["CI check"] -. regenerates .-> report
+
+    classDef cloud fill:#FFEEDC,stroke:#EA580C,stroke-width:2.5px,color:#431407
+    classDef obs fill:#F0EAFF,stroke:#7C3AED,stroke-width:2.5px,color:#2E1065
+    classDef data fill:#FFF4D6,stroke:#D97706,stroke-width:2.5px,color:#4D2B00
+    classDef guard fill:#E3F8F3,stroke:#0D9488,stroke-width:2.5px,color:#053F3A
+    classDef ok fill:#E2F8E8,stroke:#16A34A,stroke-width:2.5px,color:#06361A
+    classDef app fill:#E6F0FF,stroke:#2563EB,stroke-width:2.5px,color:#0B2A5B
+    classDef neutral fill:#F1F5F9,stroke:#64748B,stroke-width:2.5px,color:#0F172A
+    class futin cloud
+    class cw obs
+    class data data
+    class script guard
+    class report ok
+    class ci app
+    class found neutral

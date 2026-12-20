@@ -1,0 +1,23 @@
+%% title: Replay of real alarms
+%% headline: Tested against a real postmortem
+%% takeaway: FutIn's launch-day alarms, replayed and compared with what a person wrote.
+%% legend: alert=Alarms and gaps,data=Payloads,guard=drpilot,ok=Drafts and hits,entry=Written by a person,app=Comparison
+%% caption: postmortems/evaluations/futin-2026-12-10.md. FutIn's three launch-day alarms, with their real times from CloudWatch, were replayed through an unchanged drpilot and its unedited drafts compared with the hand-written postmortem. The Alertmanager payload format was written around those times, and no users were affected that day.
+flowchart LR
+    alarms["3 real alarms<br/>2026-12-10"] --> payloads[("6 payloads")] --> replay["drpilot replay"] --> drafts["3 drafts, unedited"] --> cmp["Comparison"]
+    human["Hand-written postmortem<br/>one incident"] --> cmp
+    cmp --> right["Right: times and durations"]
+    cmp --> missed["Missed: cause, grouping,<br/>time to detect"]
+
+    classDef alert fill:#FFE8EC,stroke:#E11D48,stroke-width:2.5px,color:#6B0A20
+    classDef data fill:#FFF4D6,stroke:#D97706,stroke-width:2.5px,color:#4D2B00
+    classDef guard fill:#E3F8F3,stroke:#0D9488,stroke-width:2.5px,color:#053F3A
+    classDef ok fill:#E2F8E8,stroke:#16A34A,stroke-width:2.5px,color:#06361A
+    classDef entry fill:#EEF2FF,stroke:#6366F1,stroke-width:2.5px,color:#1E1B4B
+    classDef app fill:#E6F0FF,stroke:#2563EB,stroke-width:2.5px,color:#0B2A5B
+    class alarms,missed alert
+    class payloads data
+    class replay guard
+    class drafts,right ok
+    class human entry
+    class cmp app

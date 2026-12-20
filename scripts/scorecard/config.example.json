@@ -1,0 +1,11 @@
+{
+  "region": "us-east-2",
+  "namespace": "Juega",
+  "metrics": {"requests": "FILL_IN", "server_errors": "FILL_IN", "slow_requests": "FILL_IN"},
+  "backup_bucket": {"dev": "FILL_IN", "production": "FILL_IN"},
+  "backup_prefix": {"dev": "FILL_IN", "production": "FILL_IN"},
+  "manifest_suffix": "FILL_IN",
+  "nightly_hour_utc": 3,
+  "environments": {"dev": "pickup-football-dev", "production": "pickup-football-prod"},
+  "instance_ids": {"dev": "FILL_IN", "production": "FILL_IN"}
+}
