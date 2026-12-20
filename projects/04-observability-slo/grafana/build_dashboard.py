@@ -13,6 +13,7 @@ from pathlib import Path
 
 OUT = Path(__file__).parent / "dashboards" / "release-tracker-slo.json"
 DS = {"type": "prometheus", "uid": "prometheus"}
+LOKI = {"type": "loki", "uid": "loki"}
 SEL = 'job="release-tracker",route=~"/api/.*"'
 BUDGET = "slo:availability_error_budget:ratio{service=\"release-tracker\"}"
 
@@ -85,6 +86,12 @@ def build() -> dict:
             fieldConfig={"defaults": {"unit": "none", "custom": {"thresholdsStyle": {"mode": "line"}},
                                       "thresholds": thresholds(("transparent", None), ("orange", 6), ("red", 14.4))}, "overrides": []},
             description="Lines mark the 6x and 14.4x paging thresholds defined in prometheus/rules/slo-alerts.yml.",
+        ),
+        panel(
+            8, "Failed requests (logs, each linked to its trace)", "logs", 0, 22, 24, 8,
+            [{"datasource": LOKI, "expr": '{service_name="release-tracker"} | status >= 500', "refId": "A", "queryType": "range"}],
+            datasource=LOKI,
+            options={"showTime": True, "enableLogDetails": True, "sortOrder": "Descending", "wrapLogMessage": True},
         ),
     ]
     return {

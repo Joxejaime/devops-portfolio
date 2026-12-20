@@ -361,6 +361,38 @@
         "overrides": []
       },
       "description": "Lines mark the 6x and 14.4x paging thresholds defined in prometheus/rules/slo-alerts.yml."
+    },
+    {
+      "id": 8,
+      "title": "Failed requests (logs, each linked to its trace)",
+      "type": "logs",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "{service_name=\"release-tracker\"} | status >= 500",
+          "refId": "A",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      }
     }
   ]
 }

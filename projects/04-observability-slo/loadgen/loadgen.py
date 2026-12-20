@@ -7,6 +7,7 @@ Environment:
   ERROR_RATE   fraction answered with HTTP 500 (default 0.0)
   SLOW_RATE    fraction delayed by SLOW_MS     (default 0.0)
   SLOW_MS      injected delay in milliseconds  (default 400)
+  OTEL_EXPORTER_OTLP_ENDPOINT  send a client span per request here (default: tracing off)
   DURATION     seconds to run, 0 = forever     (default 0)
 
 Needs the target to run with ENABLE_CHAOS=true for the error/slow fractions.
@@ -23,6 +24,8 @@ import time
 import urllib.error
 import urllib.request
 
+import tracing  # projects/01-secure-cicd-pipeline/app/tracing.py, mounted next to this file
+
 TARGET = os.environ.get("TARGET", "http://app:8080").rstrip("/")
 RPS = float(os.environ.get("RPS", "20"))
 ERROR_RATE = float(os.environ.get("ERROR_RATE", "0"))
@@ -33,11 +36,22 @@ DURATION = float(os.environ.get("DURATION", "0"))
 stop = threading.Event()
 counts = {"ok": 0, "error": 0}
 lock = threading.Lock()
+tracer = tracing.Tracer.from_env("loadgen")
 
 
 def call(path: str, body: dict | None = None) -> int:
+    span = tracer.start(f"{'POST' if body is not None else 'GET'} {path.split('?')[0]}", tracing.CLIENT)
+    status = send(path, body, span.traceparent)
+    span.attributes = {"http.response.status_code": status}
+    span.error = status == 0 or status >= 500
+    span.end()
+    return status
+
+
+def send(path: str, body: dict | None, traceparent: str) -> int:
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(TARGET + path, data=data, method="POST" if body is not None else "GET")  # noqa: S310
+    req.add_header("traceparent", traceparent)
     if data is not None:
         req.add_header("Content-Type", "application/json")
     try:

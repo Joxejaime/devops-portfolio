@@ -1,4 +1,4 @@
-# Local observability lab: app + Prometheus + Alertmanager + Grafana + traffic generator.
+# Local observability lab: app + Prometheus + Alertmanager + Loki + Tempo + Grafana + traffic generator.
 # All ports bind to 127.0.0.1 only.
 name: observability-slo
 
@@ -18,10 +18,47 @@ services:
         APP_VERSION: local
     environment:
       ENABLE_CHAOS: "true" # enables /api/simulate for failure drills; never set in real environments
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+    # The app only writes JSON to stdout. Docker's fluentd driver hands each line to the collector, so nothing
+    # needs the Docker socket; `docker compose logs app` keeps working.
+    logging:
+      driver: fluentd
+      options:
+        fluentd-address: 127.0.0.1:24224
+        fluentd-async: "true" # the app starts and runs even when the collector is down
+        fluentd-sub-second-precision: "true"
+        tag: release-tracker
+    depends_on: [otel-collector]
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     ports: ["127.0.0.1:8080:8080"]
+
+  # One pipe for both signals: OTLP traces go to Tempo, container logs go to Loki.
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.115.1
+    command: ["--config=/etc/otelcol/config.yaml"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./otel/collector.yaml:/etc/otelcol/config.yaml:ro
+    ports: ["127.0.0.1:24224:24224"] # the Docker daemon sends logs from the host
+    depends_on: [loki, tempo]
+
+  loki:
+    image: grafana/loki:3.3.2
+    command: ["-config.file=/etc/loki/local-config.yaml"] # the image's own single-node config
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  tempo:
+    image: grafana/tempo:2.6.1
+    command: ["-config.file=/etc/tempo.yaml"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./tempo/tempo.yaml:/etc/tempo.yaml:ro
 
   prometheus:
     image: prom/prometheus:v3.5.0
@@ -61,7 +98,7 @@ services:
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
     ports: ["127.0.0.1:3000:3000"]
-    depends_on: [prometheus]
+    depends_on: [prometheus, loki, tempo]
 
   loadgen:
     <<: *python
@@ -72,7 +109,9 @@ services:
       ERROR_RATE: ${ERROR_RATE:-0}
       SLOW_RATE: ${SLOW_RATE:-0}
       SLOW_MS: ${SLOW_MS:-400}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
     volumes:
+      - ../01-secure-cicd-pipeline/app/tracing.py:/loadgen/tracing.py:ro
       - ./loadgen/loadgen.py:/loadgen/loadgen.py:ro
     depends_on: [app]
 

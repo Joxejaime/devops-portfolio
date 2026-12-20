@@ -4,10 +4,12 @@ on:
   push:
     branches: [main]
     paths:
+      - "projects/01-secure-cicd-pipeline/app/**" # the stack builds and runs this service
       - "projects/04-observability-slo/**"
       - ".github/workflows/04-observability.yml"
   pull_request:
     paths:
+      - "projects/01-secure-cicd-pipeline/app/**"
       - "projects/04-observability-slo/**"
       - ".github/workflows/04-observability.yml"
   workflow_dispatch:
@@ -59,9 +61,14 @@ jobs:
       - name: Validate compose file
         working-directory: ${{ env.OBS_DIR }}
         run: docker compose config -q
+      - name: Validate the collector config
+        working-directory: ${{ env.OBS_DIR }}
+        run: |
+          docker run --rm -v "$PWD/otel/collector.yaml:/etc/otelcol/config.yaml:ro" \
+            otel/opentelemetry-collector-contrib:0.115.1 validate --config=/etc/otelcol/config.yaml
 
   stack:
-    name: Compose stack, Grafana dashboard and a live alert
+    name: Compose stack, live alert, logs and traces
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -76,7 +83,7 @@ jobs:
           echo "GRAFANA_ADMIN_PASSWORD=$password" >> "$GITHUB_ENV"
           GRAFANA_ADMIN_PASSWORD="$password" docker compose up -d --build
           docker compose ps
-      - name: Drill - dashboard renders, a real fault fires the burn-rate alert, the pager route receives it
+      - name: Drill - dashboard renders, a real fault fires the burn-rate alert, the pager route receives it, its log leads to its trace
         working-directory: ${{ env.OBS_DIR }}
         run: python3 -I scripts/stack_drill.py
       - name: Container logs on failure

@@ -9,6 +9,9 @@ Run it after `docker compose up -d --build` from projects/04-observability-slo. 
   3. Nothing is firing while traffic is healthy.
   4. After the load generator is switched to 50% errors, AvailabilityFastBurn fires in Prometheus, the
      Alertmanager pager route delivers it to the webhook sink, and the dashboard's "Firing alerts" panel shows it.
+  5. From the alert to the cause: Loki returns a failed request's log line through Grafana, the trace id on that line
+     opens in Tempo, and the trace joins the load generator's span to the service's failed span. The log line must also
+     carry the same span id as the service's span, so the two signals describe the same request.
 
 Environment: GRAFANA_ADMIN_PASSWORD (required). Writes a Markdown result table to $GITHUB_STEP_SUMMARY if set.
 """
@@ -29,9 +32,11 @@ PROM = "http://127.0.0.1:9090"
 GRAFANA = "http://127.0.0.1:3000"
 DASHBOARD_UID = "release-tracker-slo"
 ALERT = "AvailabilityFastBurn"
+FAILED_LOGS = '{service_name="release-tracker"} | status >= 500'
 # Panels that must return at least one series after a minute or two of healthy traffic.
 MUST_HAVE_DATA = {"Availability SLI (1h)", "Error-budget burn rate (1h)", "Request rate by route and status"}
 HEALTHY_SECONDS = 120
+AUTH = f"admin:{os.environ.get('GRAFANA_ADMIN_PASSWORD', '')}"
 
 results: list[tuple[str, str]] = []
 started = time.monotonic()
@@ -92,13 +97,66 @@ def series_count(reply: dict, ref: str) -> int:
     return sum(1 for f in frames if f.get("data", {}).get("values") and f["data"]["values"][0])
 
 
+def is_logs(target: dict) -> bool:
+    return target["datasource"]["type"] == "loki"
+
+
+def failed_request_log() -> dict | None:
+    """Newest failed request in Loki, read through Grafana's datasource proxy."""
+    now = time.time_ns()
+    query = urllib.parse.urlencode(
+        {"query": FAILED_LOGS, "start": now - 120 * 10**9, "end": now - 5 * 10**9, "limit": 1, "direction": "backward"}
+    )
+    reply = get_json(f"{GRAFANA}/api/datasources/proxy/uid/loki/loki/api/v1/query_range?{query}", auth=AUTH)
+    streams = reply["data"]["result"]
+    return streams[0] if streams else None
+
+
+def trace_spans(trace_id: str) -> dict[str, list[dict]]:
+    """Spans of one trace by service name, read from Tempo through Grafana's datasource proxy."""
+    reply = get_json(f"{GRAFANA}/api/datasources/proxy/uid/tempo/api/traces/{trace_id}", auth=AUTH)
+    services: dict[str, list[dict]] = {}
+    for batch in reply.get("batches", []):
+        names = [a["value"]["stringValue"] for a in batch["resource"]["attributes"] if a["key"] == "service.name"]
+        for scope in batch["scopeSpans"]:
+            services.setdefault(names[0], []).extend(scope["spans"])
+    return services
+
+
+def span_hex(value: str) -> str:
+    """Tempo's JSON carries ids as base64; logs and headers carry hex."""
+    return base64.b64decode(value).hex()
+
+
+def follow_log_to_trace() -> None:
+    entry = wait_for("Failed request in Loki", failed_request_log, 90)
+    labels = entry["stream"]
+    trace_id, span_id = labels["trace_id"], labels["span_id"]
+    note("Failed request in Loki", f"route {labels['route']}, status {labels['status']}, trace {trace_id}")
+
+    def complete() -> dict | None:
+        spans = trace_spans(trace_id)
+        return spans if {"loadgen", "release-tracker"} <= set(spans) else None
+
+    spans = wait_for("Trace in Tempo", complete, 60)
+    client, server = spans["loadgen"][0], spans["release-tracker"][0]
+    if server.get("parentSpanId") != client["spanId"]:
+        fail("Trace in Tempo", "the service's span is not a child of the caller's span")
+    if server.get("status", {}).get("code") != "STATUS_CODE_ERROR":
+        fail("Trace in Tempo", f"the failed request's span is not marked as an error: {server.get('status')}")
+    if span_hex(server["spanId"]) != span_id:
+        fail("Log and trace agree", f"log line has span {span_id}, the trace has {span_hex(server['spanId'])}")
+    millis = (int(server["endTimeUnixNano"]) - int(server["startTimeUnixNano"])) / 1e6
+    note("Same request in Tempo", f"loadgen -> release-tracker, marked as an error, {millis:.1f} ms in the service")
+
+
 def grafana_query(auth: str, target: dict) -> dict:
     query = {
         "refId": target["refId"],
         "datasource": target["datasource"],
         "expr": target["expr"],
-        "instant": True,
-        "range": False,
+        # Log queries are ranges; metric panels are checked at one instant.
+        **({"queryType": "range", "maxLines": 20} if is_logs(target) else {"instant": True, "range": False}),
         "intervalMs": 15000,
         "maxDataPoints": 500,
     }
@@ -106,10 +164,9 @@ def grafana_query(auth: str, target: dict) -> dict:
 
 
 def main() -> None:
-    password = os.environ.get("GRAFANA_ADMIN_PASSWORD")
-    if not password:
+    if not os.environ.get("GRAFANA_ADMIN_PASSWORD"):
         sys.exit("GRAFANA_ADMIN_PASSWORD is required")
-    auth = f"admin:{password}"
+    auth = AUTH
 
     # 1. Prometheus
     wait_for("Prometheus ready", lambda: b"Ready" in request(f"{PROM}/-/ready"), 180)
@@ -195,6 +252,13 @@ def main() -> None:
     if ALERT not in json.dumps(panel_reply):
         fail("Dashboard 'Firing alerts' panel", f"{ALERT} not shown")
     note("Dashboard 'Firing alerts' panel", f"shows {ALERT}")
+
+    # 5. From the alert to one failed request and its trace
+    logs_panel = next(p for p in dash["panels"] if is_logs(p["targets"][0]))
+    if series_count(grafana_query(auth, logs_panel["targets"][0]), "A") == 0:
+        fail(f"Panel {logs_panel['title']!r}", "no log lines while requests are failing")
+    note(f"Panel {logs_panel['title']!r}", "shows the failing requests")
+    follow_log_to_trace()
 
     finish()
 

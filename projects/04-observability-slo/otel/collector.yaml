@@ -1,0 +1,46 @@
+receivers:
+  otlp:
+    protocols:
+      http: { endpoint: 0.0.0.0:4318 }
+  fluentforward: # Docker's fluentd logging driver
+    endpoint: 0.0.0.0:24224
+
+processors:
+  batch: { timeout: 1s }
+  resource/app:
+    attributes:
+      - { key: service.name, value: release-tracker, action: upsert }
+  # The app logs one JSON object per line. Lift its fields into attributes, and its trace id into the log
+  # record's own trace id field. A line that is not JSON passes through unchanged.
+  transform/app-json:
+    error_mode: ignore
+    log_statements:
+      - context: log
+        statements:
+          - merge_maps(attributes, ParseJSON(body), "upsert") where IsMatch(body, "^\\{")
+          - set(trace_id.string, attributes["trace_id"]) where attributes["trace_id"] != nil
+          - set(span_id.string, attributes["span_id"]) where attributes["span_id"] != nil
+          - set(severity_text, attributes["level"]) where attributes["level"] != nil
+          - delete_key(attributes, "trace_id")
+          - delete_key(attributes, "span_id")
+
+exporters:
+  otlphttp/tempo:
+    endpoint: http://tempo:4318
+    tls: { insecure: true }
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
+    tls: { insecure: true }
+
+service:
+  telemetry:
+    metrics: { level: none }
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlphttp/tempo]
+    logs:
+      receivers: [fluentforward]
+      processors: [resource/app, transform/app-json, batch]
+      exporters: [otlphttp/loki]
