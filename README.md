@@ -34,18 +34,25 @@ The [full list](#what-is-proven-and-what-is-not) is below.
 
 ---
 
+## One lifecycle, eight components
+
+[![Start, build, provision, release, observe, stay up, rehearse, recover](projects/00-start-here/docs/schematics/01-lifecycle.svg)](projects/00-start-here#one-lifecycle)
+
+The components are the stages of one software delivery lifecycle. The image that 01 signs is the one 03 promotes, 04 watches and
+08 puts back when a server is lost. FutIn is where stages of it run for real: [which ones, and which not](#running-live-in-futin).
+
 ## What is proven, and what is not
 
 Nothing here is claimed unless it has been run. Each component README has its own table of what has and has not been verified.
 
 - **[01](projects/01-secure-cicd-pipeline) Secure CI/CD.** Trivy gate caught four fixable HIGH CVEs on its first run; image published by digest with a keyless cosign signature and provenance. *Ran on:* GitHub Actions; gate structure reused in FutIn.
-- **[02](projects/02-aws-terraform-platform) AWS platform.** Keyless OIDC deploy and plan/apply pipeline applied to a real AWS account (adapted, in FutIn); 7 `terraform test` runs. The three-zone ECS Fargate layout was applied, tested and deleted on 2026-12-20. *Ran on:* GitHub Actions; real AWS. *Not yet proven:* That layout running for longer than 20 minutes, or losing a whole zone.
+- **[02](projects/02-aws-terraform-platform) AWS platform.** Keyless OIDC deploy and plan/apply pipeline applied to a real AWS account (adapted, in FutIn); 13 `terraform test` runs; Ansible roles that configure a single server, tested in containers. The three-zone ECS Fargate layout was applied, tested and deleted on 2026-12-20. *Ran on:* GitHub Actions; real AWS. *Not yet proven:* That layout running for longer than 20 minutes, or losing a whole zone; the Ansible roles on a real server.
 - **[03](projects/03-k8s-gitops) Kubernetes GitOps.** Argo CD sync and self-heal, and a production promotion and rollback with no request lost, on throwaway kind clusters; `cosign verify` of the published image. *Ran on:* GitHub Actions. *Not yet proven:* A persistent cluster.
 - **[04](projects/04-observability-slo) Observability.** A real injected fault fires the burn-rate alert in under 3 minutes and it reaches the pager route; a failed request is followed from log to trace; 8 rule scenarios; the SLO method runs on FutIn. *Ran on:* GitHub Actions; FutIn (CloudWatch). *Not yet proven:* No alarm has fired on real traffic; the logs and traces run in CI only, not in FutIn.
 - **[05](projects/05-ai-reliability-platform) AI reliability.** With the primary provider failing 100% of calls, 100% of requests were still answered through the fallback and the circuit closed by itself. With real models on Amazon Bedrock, a primary that AWS refused was replaced by the fallback for 12 of 12 prompts. *Ran on:* GitHub Actions; Amazon Bedrock. *Not yet proven:* Real traffic, and its Terraform has not been applied.
 - **[06](projects/06-self-service-platform) Developer platform.** Scaffold, validate and generated-tests round trip; one generated service per tier built, scanned and run on a throwaway cluster; every policy rule has a mutation test. *Ran on:* GitHub Actions. *Not yet proven:* Its Terraform has not been applied.
 - **[07](projects/07-sre-reliability-lab) SRE lab.** One SLO file drives the rules; 43 tests including live chaos experiments; faults held for 15 and 30 minutes whose pages reach Alertmanager, in 223 s (errors) and 339 s (latency) with an hour of normal traffic first; the game-day method is used on FutIn. *Ran on:* GitHub Actions; method on FutIn. *Not yet proven:* The chaos runner has not run against AWS.
-- **[08](projects/08-disaster-recovery-autopilot) DR autopilot.** 93 tests against a real PostgreSQL; three recovery drills with committed postmortem drafts; its backup ideas run on FutIn as shell scripts. *Ran on:* GitHub Actions; FutIn. *Not yet proven:* The `drpilot` service itself is not deployed. No outage has affected users; its drafts were [compared with FutIn's one hand-written postmortem](projects/08-disaster-recovery-autopilot/postmortems/evaluations/futin-2026-12-10.md).
+- **[08](projects/08-disaster-recovery-autopilot) DR autopilot.** 101 tests against a real PostgreSQL; three recovery drills with committed postmortem drafts; a whole server lost and rebuilt on containers, with its data; its backup ideas run on FutIn as shell scripts. *Ran on:* GitHub Actions; FutIn. *Not yet proven:* The `drpilot` service itself is not deployed. No outage has affected users; its drafts were [compared with FutIn's one hand-written postmortem](projects/08-disaster-recovery-autopilot/postmortems/evaluations/futin-2026-12-10.md).
 
 Fuller tables (the checks that ran, what FutIn reuses, CI run counts) are in [Evidence in detail](#evidence-in-detail).
 
@@ -169,13 +176,13 @@ ran, in GitHub Actions, on the real AWS server or locally. Anything not yet run 
 | Component | Checks that have run | Where |
 |---|---|---|
 | [01](projects/01-secure-cicd-pipeline) Secure CI/CD | Lint, 21 unit tests, hadolint, gitleaks, image build, container smoke test, Trivy gate, SBOM, GHCR publish by digest, cosign keyless signature, provenance attestation | GitHub Actions |
-| [02](projects/02-aws-terraform-platform) AWS platform | `fmt`, module wiring check, `init` + `validate` for bootstrap/dev/prod, 7 `terraform test` runs on the network module (mocked provider), TFLint, Checkov (21 findings triaged); the production layout applied, tested and deleted ([results](projects/02-aws-terraform-platform/docs/aws-drill.md)) | GitHub Actions; real AWS |
+| [02](projects/02-aws-terraform-platform) AWS platform | `fmt`, module wiring check, `init` + `validate` for bootstrap/dev/dev-host/prod, 13 `terraform test` runs on the network and single-server modules (mocked provider), ansible-lint and Molecule on the Ansible roles, TFLint, Checkov (21 findings triaged); the production layout applied, tested and deleted ([results](projects/02-aws-terraform-platform/docs/aws-drill.md)) | GitHub Actions; real AWS |
 | [03](projects/03-k8s-gitops) Kubernetes GitOps | `kustomize build`, strict kubeconform validation, policy checks on both overlays, 16 policy tests, Argo CD sync and self-heal with the real image on a kind cluster, production sync, promotion and rollback on a three-zone kind cluster, `cosign verify` of the published image | GitHub Actions |
 | [04](projects/04-observability-slo) Observability | Drift check, promtool config and rule checks, 8 alert-rule scenarios, amtool, compose validation; a live stack where an injected fault fires `AvailabilityFastBurn` and the alert reaches the pager route, with the failed request followed from Loki to Tempo (CI job `stack_drill.py`; one earlier run recorded in `docs/evidence/e2e-run.md`) | GitHub Actions |
 | [05](projects/05-ai-reliability-platform) AI reliability | 52 unit and end-to-end tests, image build and scan, Terraform checks; a compose-stack drill in which the primary provider's outage opens the circuit and fires the alert (the first drill ran locally and its evidence is committed) | GitHub Actions |
 | [06](projects/06-self-service-platform) Developer platform | 33 tests, scaffold → validate → generated-tests round trip, generated services built, scanned and run on a kind cluster, Terraform checks | GitHub Actions |
 | [07](projects/07-sre-reliability-lab) SRE lab | Lint, SLO validation, 43 tests including live chaos experiments, promtool rule checks, two 15-minute faults that fire real alerts, repeated once with an hour of history | GitHub Actions |
-| [08](projects/08-disaster-recovery-autopilot) DR autopilot | Lint, playbook validation, 93 pytest tests (92 pass and 1 is skipped on GitHub's runners, which cannot bind IPv6 loopback) against a real PostgreSQL 16 server, three recovery drills with their postmortem drafts committed | GitHub Actions |
+| [08](projects/08-disaster-recovery-autopilot) DR autopilot | Lint, playbook validation, 101 pytest tests (100 pass and 1 is skipped on GitHub's runners, which cannot bind IPv6 loopback) against a real PostgreSQL 16 server, three recovery drills with their postmortem drafts committed, and a server rebuilt with 02's Ansible roles on containers | GitHub Actions |
 
 ### Running live in FutIn
 
@@ -262,7 +269,8 @@ lint rule worth suppressing on purpose, and a hardening pass Dependabot nearly r
 
 ## Repository layout
 
-The eight folders under `projects/` are the engineering record — one per component, each self-contained.
+The eight folders under `projects/` are the engineering record: one per stage of [a single delivery lifecycle](projects/00-start-here#one-lifecycle),
+each with its own tests and pipeline.
 `showcase/` is the reading view that groups them into the three projects above, plus the applied FutIn page.
 
 ```
@@ -271,7 +279,7 @@ devops-portfolio/
 ├── projects/
 │   ├── 00-start-here/                  detailed index, end-to-end diagram, evidence plan
 │   ├── 01-secure-cicd-pipeline/        release-tracker service, Dockerfile, scan, SBOM, signing
-│   ├── 02-aws-terraform-platform/      Terraform modules (network, ECS service), dev/prod, OIDC
+│   ├── 02-aws-terraform-platform/      Terraform modules, dev/prod, OIDC, Ansible recovery roles
 │   ├── 03-k8s-gitops/                  Kustomize overlays, Argo CD apps, policy checker
 │   ├── 04-observability-slo/           burn-rate rules, Alertmanager, Grafana, Loki, Tempo, runbooks
 │   ├── 05-ai-reliability-platform/     gateway, resilience patterns, k8s, terraform, drill report

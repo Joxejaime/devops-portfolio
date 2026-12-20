@@ -15,7 +15,7 @@ Built from [01](../projects/01-secure-cicd-pipeline) · [02](../projects/02-aws-
 All four workflows run on GitHub and pass.
 
 - **01** — lint, tests, hadolint, gitleaks, image build, container smoke test, Trivy gate, SBOM, GHCR publish by digest, cosign keyless signature, provenance attestation
-- **02** — `fmt`, module wiring check, `init` and `validate` for bootstrap, dev and prod, 7 `terraform test` runs on the network module (mocked provider), TFLint, Checkov with its first 21 findings triaged and each skip justified in the code
+- **02** — `fmt`, module wiring check, `init` and `validate` for bootstrap, dev, dev-host and prod, 13 `terraform test` runs on the network and single-server modules (mocked provider), ansible-lint and Molecule on the Ansible roles, TFLint, Checkov with its first 21 findings triaged and each skip justified in the code
 - **02 on AWS** — applied and running in [FutIn](../README.md#4--applied-futin-private-product-deployed)'s AWS account, adjusted to what it needs today: the VPC module, the
   state and OIDC bootstrap and the keyless deploy role, with every push to its `dev` branch deployed through them.
   One server takes the place of the ECS service and multi-AZ layout until its scale-up conditions are met

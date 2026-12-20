@@ -1,7 +1,7 @@
 # Showcase
 
 Three projects, plus an applied fourth, each assembled from the work in [`../projects`](../projects). The folders there stay the
-engineering record — one per component, each with its own tests, docs and CI workflow. These three pages are
+engineering record: eight stages of [one delivery lifecycle](../projects/00-start-here#one-lifecycle), each with its own tests, docs and CI workflow. These three pages are
 the reading view: what the project does, how it is built, and what has actually been proven.
 
 | | Project | Built from | One line |

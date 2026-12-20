@@ -12,12 +12,34 @@ siblings of this folder.
 **Short on time (10 minutes).** Read project [01](../01-secure-cicd-pipeline) for delivery and
 [04](../04-observability-slo) for operations. Between them they show the two halves of the job.
 
-**Reviewing for a role.** Follow the order below. Projects 01 to 04 build on each other; 05 to 08 stand alone.
+**Reviewing for a role.** Follow the order below. It is the order of the lifecycle: 01 to 04 build and run a service, 05 to 08 keep it running and make the next one easier.
 
 **Looking for depth in one area.** Jump straight to the project that matches: resilience patterns in
 [05](../05-ai-reliability-platform), platform engineering in [06](../06-self-service-platform),
 SLO practice in [07](../07-sre-reliability-lab), automated disaster recovery and postmortems in
 [08](../08-disaster-recovery-autopilot).
+
+## One lifecycle
+
+![Start, build, provision, release, observe, stay up, rehearse, recover](docs/schematics/01-lifecycle.svg)
+
+<sub>Source: [`01-lifecycle.mmd`](docs/schematics/01-lifecycle.mmd)</sub>
+
+The eight components are the stages of one software delivery lifecycle. This is what each one hands to the next, and what is
+only shared practice so far.
+
+| Stage | Component | What it takes from the others | In FutIn |
+|---|---|---|---|
+| 1 Start | 06 | The rules the other stages need (pinned actions, probes, SLOs), as a template and a policy check | Planned |
+| 2 Build | 01 | | Yes, same gates; no signing |
+| 3 Provision | 02 | Runs 01's image on Fargate, or on one server that its Ansible roles configure | Yes, on one server per environment, with its own scripts instead of Ansible |
+| 4 Release | 03 | Verifies 01's signature and promotes that digest | No: it deploys with Docker Compose |
+| 5 Observe | 04 | Watches 01's `release-tracker` | Yes, the SLO method, in CloudWatch |
+| 6 Stay up | 05 | Shared practice only: its own service | Planned |
+| 7 Rehearse | 07 | The SLO method of 04, on its own demo service | Yes, the game-day method |
+| 8 Recover | 08 | 04's alerts, 02's Terraform and Ansible, 01's image at 03's digest | Yes, backups and restores, as shell scripts |
+
+"Yes" means an adapted version runs in the private product. [The detailed list](../../README.md#running-live-in-futin) says what is and is not used there.
 
 ## Projects 01 to 04: one service, end to end
 
@@ -31,25 +53,25 @@ provision the platform, deploy it with GitOps, then observe it against SLOs.
 | # | Project | Skills shown |
 |---|---|---|
 | 01 | [Secure CI/CD pipeline](../01-secure-cicd-pipeline) | GitHub Actions, Docker hardening, Trivy, SBOM, cosign, provenance |
-| 02 | [AWS platform with Terraform](../02-aws-terraform-platform) | IaC modules, VPC, ECS Fargate, ALB, autoscaling, OIDC, remote state |
+| 02 | [AWS platform with Terraform](../02-aws-terraform-platform) | IaC modules, VPC, ECS Fargate, ALB, autoscaling, OIDC, remote state, Ansible roles tested with Molecule |
 | 03 | [Kubernetes and GitOps](../03-k8s-gitops) | Kustomize, Argo CD, Pod Security, NetworkPolicy, HPA/PDB, policy-as-code |
 | 04 | [Observability and SLOs](../04-observability-slo) | Prometheus, Alertmanager, Grafana, burn-rate alerts, logs and traces (OpenTelemetry Collector, Loki, Tempo), runbooks, game day |
 
 These four share one small service (`release-tracker`, built in project 01). Projects 02 to 04 use its image
 or its `/metrics` endpoint, so unlike the rest of the repository they are meant to be read together.
 
-## Projects 05 to 08: deeper dives
+## Projects 05 to 08: keeping it running
 
-Four independent projects, each going further into a single theme. Nothing here depends on the series above.
+The second half of the lifecycle. 08 works directly on 01 to 04. 05, 06 and 07 go deeper into one stage each, with their own service.
 
 | # | Project | Skills shown |
 |---|---|---|
 | 05 | [AI reliability platform](../05-ai-reliability-platform) | Retries with jitter, circuit breaker, fallback, rate limits and budgets, measured outage drill |
 | 06 | [Self-service platform](../06-self-service-platform) | Service scaffolding, policy-as-code with rule IDs, service catalog, Terraform environments |
 | 07 | [SRE reliability lab](../07-sre-reliability-lab) | SLOs as code, generated burn-rate alerts, incident simulator, chaos experiments, game days |
-| 08 | [Disaster recovery autopilot](../08-disaster-recovery-autopilot) | Alert-driven recovery playbooks, PostgreSQL restores proven in a scratch database, data validation, RTO/RPO checks, automatic postmortem drafts, DR drills; reuses 02, 03 and 04 |
+| 08 | [Disaster recovery autopilot](../08-disaster-recovery-autopilot) | Alert-driven recovery playbooks, PostgreSQL restores proven in a scratch database, data validation, RTO/RPO checks, automatic postmortem drafts, DR drills; rebuilds a lost server from 01, 02, 03 and 04 |
 
-Projects 01 and 04 overlap in topic with 05 and 07, but are independent of them. The series versions are the
+Projects 01 and 04 overlap in topic with 05 and 07, but run separately. The series versions are the
 more recent and more carefully verified; 05 and 07 go further into resilience patterns and chaos practice.
 
 ## Be precise about what is proven

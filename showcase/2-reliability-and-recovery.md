@@ -45,15 +45,16 @@ It deliberately refuses to guess. Root cause, plain-language impact and action-i
 explicit `TODO (human)` sections, because an automated postmortem that invents a root cause is confident
 fiction.
 
-**Measured:** 93 tests (92 pass, 1 skipped on GitHub's runners, which cannot bind IPv6 loopback) against a real PostgreSQL 16 server, and three disaster-recovery drills whose
+**Measured:** 101 tests (100 pass, 1 skipped on GitHub's runners, which cannot bind IPv6 loopback) against a real PostgreSQL 16 server, and three disaster-recovery drills whose
 postmortem drafts are committed — a clean restore, a poisoned backup that was skipped, and a rotted backup
-that was refused and escalated rather than restored.
+that was refused and escalated rather than restored. A fourth drill loses [the whole server](../projects/08-disaster-recovery-autopilot#losing-the-whole-server):
+02's Ansible roles rebuild it and the data comes back from a snapshot, on containers rather than on AWS.
 
 ## Proven
 
 All three workflows run on GitHub and pass: 52 tests, an image build and HIGH/CRITICAL scan, and a compose-stack
 provider-outage drill for 05; 43 tests including live chaos experiments against the running demo service, plus
-`promtool check rules`, for 07; and lint, playbook validation and the 93-test real-PostgreSQL suite for 08 (92 pass, 1
+`promtool check rules`, for 07; and lint, playbook validation and the 101-test real-PostgreSQL suite for 08 (100 pass, 1
 skipped in CI). CI also runs 08's three recovery drills end to end on every change and keeps their postmortem drafts as
 build artifacts. In 05's CI drill the primary provider fails every call, all requests are still answered through the
 fallback, `PrimaryProviderCircuitOpen` fires 65 s after the fault and resolves after recovery. The 180-request run quoted
@@ -65,6 +66,6 @@ restore drill from the S3 copy has passed on the server. Read on 2026-12-14: all
 
 ## Not proven
 
-CI syntax-checks 08's alert rules with `promtool check rules`, which proves they parse, not that they fire correctly. 07's
+Rebuilding a server with Ansible has run on containers only, never on AWS. CI syntax-checks 08's alert rules with `promtool check rules`, which proves they parse, not that they fire correctly. 07's
 rules do fire: since 2026-12-20 CI holds each fault for 15 minutes, and the pages reached Alertmanager after 159 s (errors) and
 138 s (latency) with two minutes of history, and after 223 s and 339 s with an hour of it. The pager is a placeholder.
