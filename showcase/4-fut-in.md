@@ -298,7 +298,7 @@ $40–50+ before there are users. Measured since the dev server started on 2026-
 which is about $15 a month, so the estimate held. Production, a second server like dev, brought the last three days to
 about $0.98 a day. It is a deliberate first-deployment choice, scaled up once real users need the capacity:
 the image, settings and backups carry over unchanged when traffic justifies moving to ECS and RDS, and the conditions for
-that move are written down in advance; the environment to move to is now built and switched off. A $35 monthly budget and a cost anomaly monitor, both in Terraform, email me before
+that move were [written down in advance](capacity-and-cost.md#when-i-will-move-to-ecs-and-rds); the environment to move to is now built and switched off. A $35 monthly budget and a cost anomaly monitor, both in Terraform, email me before
 spend drifts. Since 2026-12-14 dev is also set to stop when nobody uses it, which lowered the bill to about $0.69 a day
 on 2026-12-15 to 2026-12-17, against about $0.98 on 2026-12-12 and 2026-12-13 with both servers on. Dev was stopped for all of those three days, so that is the most
 pausing can save, not a typical week. The $35 budget is confirmed in AWS, and no money has been paid against it: credits covered all $17.30

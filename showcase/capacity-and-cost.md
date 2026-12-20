@@ -64,18 +64,22 @@ fine" and "a group opens sign-up at the same minute", and I have not measured it
 2. **Sign-in and write bursts**, untested (above).
 3. **A single host.** One deploy shows about 7 s of 502; a stopped API is a full outage until restarted.
 
-## Proposed triggers for moving to ECS and RDS
+## When I will move to ECS and RDS
 
-**These are proposals, not yet accepted decisions.** The page says the conditions are "written down in advance"; I could not
-find them in this repository, so these are my reading of the evidence for the owner to confirm or replace.
+These conditions were written on 2026-11-07, before the first server existed, in FutIn's private decision record 0001. Any one of them is
+enough, and the record says not to move before that:
 
-| Signal | Proposed threshold | Why this one |
-|---|---|---|
-| Production CPU credit balance | Trends down over a week and does not recover to near full (288) overnight | The binding resource on this instance type; the alarm already exists |
-| Latency SLO (95% under 250 ms) | A week's good ratio falls below 95% | Real users feel it first. It has to be checked by hand: the deployed burn-rate alarms watch errors, not latency ([SLO report](../projects/07-sre-reliability-lab/reports/futin-slo-2026-12-07_13.md)) |
-| Deploy downtime | Users are active during deploy windows and the ~7 s of 502 gets reported | Moving off one host is the only fix |
-| Data loss tolerance | Losing up to a day of data (nightly backups) stops being acceptable | Point-in-time recovery needs RDS; more dumps would not give it |
-| Sign-in or write load test | Fails the target on the real server | Closes the biggest gap in the table above |
+| Condition | Where it stands on 2026-12-20 |
+|---|---|
+| The CPU credit alarm fires repeatedly, or the server needs more than a `t3.small` | Not met. The alarm has fired once, because a new server starts with no credits. Both servers are still a `t3.micro` |
+| Real users depend on the app, and losing a day of data or a few minutes of downtime is no longer acceptable | Not met, and this one is a judgement. It is a closed test with 20 accounts (counted 2026-12-14); backups are nightly and a deploy costs about 7 s of errors |
+| The app earns enough to cover about $40 to $50 a month of infrastructure | Not met. The paid plan is not on sale |
+
+The migration guide, written on 2026-12-14, adds a planning figure: about 5,000 users, or sooner if CPU credits or memory run short. It
+puts the next environment at about $45 to $55 a month at list prices.
+
+Two signals would make me look at the conditions early, though neither is part of the decision: a week under 95% on the latency
+objective, which no alarm watches, and a sign-in or write load test that fails on the real server.
 
 Moving is rehearsed: switching the next environment on took about 12 minutes (mostly RDS), loading the newest verified backup
 into RDS took 71 s with all 19 tables matching, and switching it off took about 6 minutes. It has not run over HTTPS, with

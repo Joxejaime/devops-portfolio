@@ -30,7 +30,7 @@ FUTIN_ALARMS = (
     BurnPolicy("Fast burn", "1h", "5m", 14.4, "page", 1, "7.2% errors"),
     BurnPolicy("Slow burn", "6h", "30m", 6.0, "page", 1, "3% errors"),
 )
-ASSUMED_SLO_WINDOW = "30d"
+SLO_WINDOW = "30d"
 BUCKET_MINUTES = 5
 
 
@@ -178,7 +178,8 @@ def latency_burst_section(data: dict) -> list[str]:
         *table(["Environment", "Window", "Slow requests", "Share slow", "Window ended (UTC)"], rows),
         "There were bursts. Production's worst came a little over an hour after the closed test moved there, and they were small: a",
         "handful of requests each. None of these would have paged under this project's two paging policies, which need 72% slow over",
-        "1 h and 5 min, or 30% over 6 h and 30 min. I have not looked into what made those requests slow.",
+        "1 h and 5 min, or 30% over 6 h and 30 min. The likely cause is sign-in, which hashes passwords and",
+        "takes about 1 s on purpose: everyone had to sign in again after the move. I have not confirmed it from the logs.",
         "",
     ]
 
@@ -220,7 +221,7 @@ def alarm_volume_section(data: dict) -> list[str]:
 def simulated_rows(objective: float, policies, ratios: tuple[float, ...], duration: int) -> list[list[str]]:
     rows = []
     for ratio in ratios:
-        for r in simulate(objective, ASSUMED_SLO_WINDOW, Incident(0, duration, ratio), policies):
+        for r in simulate(objective, SLO_WINDOW, Incident(0, duration, ratio), policies):
             # detection_delay is a zero-based minute index, so the alert fires at the end of that minute
             after = f"{r.detection_delay + 1} min" if r.fired else "does not fire"
             rows.append([pct(ratio, 0), r.policy.name, f"{r.policy.long_window} and {r.policy.short_window}", pct(r.threshold), after])
@@ -233,7 +234,7 @@ def simulation_section(data: dict) -> list[str]:
         "## Simulated, not observed",
         "",
         "None of this happened. It is `slogen simulate` replaying a constant incident of 8 hours, with constant traffic, no history before",
-        f"it and enough requests in every window. The {ASSUMED_SLO_WINDOW} SLO window is an assumption.",
+        f"it and enough requests in every window. The SLO window is {SLO_WINDOW}, as in FutIn's written objectives.",
         "",
         "**Server errors, through FutIn's published thresholds** (each alarm fires after one evaluation period, taken here as a minute):",
         "",
@@ -263,7 +264,7 @@ def closing_section() -> list[str]:
         "",
         "1. Decide whether the latency objective gets an alarm. Today it is measured and nothing pages on it.",
         "2. Send a steady trickle of synthetic requests, so the alarms can judge quiet hours too.",
-        "3. Find out what was slow on 2026-12-11.",
+        "3. Confirm from the logs that sign-in was the slow part on 2026-12-11. If it is, give it its own objective.",
         "",
     ]
 

@@ -242,7 +242,7 @@ The latest run of every pipeline passes.
 Applied and running in FutIn's AWS account, adjusted to what the product needs today
 ([section 4](#4--applied-futin-private-product-deployed)). From 02: the VPC module (with NAT and flow logs made
 optional), the state bucket and OIDC bootstrap and the keyless deploy role, with every push to `dev` deployed through
-them; one server takes the place of the ECS service and multi-AZ layout until the written scale-up conditions are met. That next
+them; one server takes the place of the ECS service and multi-AZ layout until the [written scale-up conditions](showcase/capacity-and-cost.md#when-i-will-move-to-ecs-and-rds) are met. That next
 stage (ECS Fargate, load balancer and RDS) is built in FutIn, was rehearsed once on dev and is kept switched off.
 From 08: the restore-and-verify backups, the S3 copy and its alarm, and the restore drill, run on the server as shell
 scripts. 05's and 06's Terraform is next, planned for FutIn once it reaches 5,000 users.

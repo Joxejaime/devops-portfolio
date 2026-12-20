@@ -26,5 +26,6 @@ are kept portable so the move to ECS and RDS does not change them.
   not use them up, so it is no reason to change the instance size (corrected 2026-12-20).
 
 ## What would change it
-The [capacity and cost model](../capacity-and-cost.md) lists proposed triggers. The one that bites first on a `t3.micro` is
-the CPU credit balance, not request volume.
+Three conditions, written on 2026-11-07, and any one is enough: the CPU credit alarm fires repeatedly or the server needs more than a
+`t3.small`; users depend on the app and a day of lost data or a few minutes of downtime is no longer acceptable; or the app earns
+enough to cover about $40 to $50 a month. None is met yet. The [capacity and cost model](../capacity-and-cost.md) shows where each stands.
