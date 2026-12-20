@@ -19,7 +19,8 @@ everyone's capacity, and a cache absorbs repeats.
 **Measured:** in a simulated total outage of the primary, all 180 requests still succeeded through the
 fallback and the circuit closed again by itself on recovery. Failing over costs latency — about 290 ms at the
 median against about 140 ms healthy — and that trade is the point: a slower answer beats no answer. It is a
-single local run demonstrating behaviour, not a capacity benchmark, and the providers are mocks.
+single local run demonstrating behaviour, not a capacity benchmark, and the providers are mocks. A short
+[drill with real models](../projects/05-ai-reliability-platform/docs/live-drill.md) on Amazon Bedrock showed the same failover.
 
 ## Prove it · [07 SRE reliability lab](../projects/07-sre-reliability-lab)
 
@@ -50,7 +51,7 @@ that was refused and escalated rather than restored.
 
 ## Proven
 
-All three workflows run on GitHub and pass: 46 tests, an image build and HIGH/CRITICAL scan, and a compose-stack
+All three workflows run on GitHub and pass: 52 tests, an image build and HIGH/CRITICAL scan, and a compose-stack
 provider-outage drill for 05; 43 tests including live chaos experiments against the running demo service, plus
 `promtool check rules`, for 07; and lint, playbook validation and the 93-test real-PostgreSQL suite for 08 (92 pass, 1
 skipped in CI). CI also runs 08's three recovery drills end to end on every change and keeps their postmortem drafts as

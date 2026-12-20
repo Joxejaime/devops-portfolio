@@ -1,7 +1,7 @@
 """LLM provider abstraction plus a mock provider with runtime fault injection.
 
-The mock stands in for real vendors (OpenAI, Anthropic, Bedrock, ...). Real providers
-would implement the same ``complete`` contract; the resilience layer does not care.
+The mock stands in for a real vendor in tests and in CI. ``bedrock.py`` implements the same
+``complete`` contract against real models; the resilience layer does not care which it gets.
 """
 
 from __future__ import annotations

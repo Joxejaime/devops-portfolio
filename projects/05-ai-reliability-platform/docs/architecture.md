@@ -42,5 +42,5 @@ That single metric drives the SLO, the dashboards and the alerts.
 - **AWS**: `terraform/` (ECS Fargate behind an ALB, private subnets, autoscaling, CloudWatch alarms).
 
 ## What is intentionally out of scope
-Real provider SDKs and secrets handling, shared state (Redis) for limits and cache, authentication
+Provider SDKs (`gateway/bedrock.py` signs its own requests) and secrets handling beyond AWS credentials in the environment, shared state (Redis) for limits and cache, authentication
 (the `X-Tenant` header is trusted as given and would sit behind an authenticating proxy), tracing.

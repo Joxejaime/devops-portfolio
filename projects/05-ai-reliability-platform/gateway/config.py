@@ -34,6 +34,10 @@ class Config:
     cache_max_entries: int = 1024
     primary_latency: float = 0.12
     fallback_latency: float = 0.25
+    # Bedrock model ids. Empty keeps the mock provider. Real models need longer timeouts than the mock defaults above.
+    primary_model: str = ""
+    fallback_model: str = ""
+    bedrock_region: str = "us-east-1"
     shutdown_grace: float = 5.0  # seconds /readyz reports not-ready before the server stops
     log_level: str = "INFO"
 
