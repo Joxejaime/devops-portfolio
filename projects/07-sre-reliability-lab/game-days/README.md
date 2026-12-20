@@ -38,9 +38,22 @@ What the pair demonstrates:
 
 | # | Finding | Action | Status |
 |---|---|---|---|
-| 5 | The page stays up for about 5 minutes after the fault ends, because the 5-minute window has to empty. Someone on call would see an alert for a problem that is already over. | Say so in the runbooks. | Open |
+| 5 | The page stays up for about 5 minutes after the fault ends, because the 5-minute window has to empty. Someone on call would see an alert for a problem that is already over. | Say so in the runbooks. | Done |
 | 6 | Each fault raised two pages, `FastBurn` and about 3 minutes later `ModerateBurn`. Alertmanager groups both under the same service and SLO. | Keep the grouping by `service, slo`; grouping by alert name would page twice. | Accepted |
-| 7 | Prometheus starts empty, so these times are faster than production's would be. | Repeat with an hour of healthy traffic first. | Open |
+| 7 | Prometheus starts empty, so these times are faster than production's would be. | Repeat with an hour of healthy traffic first. | Done on 2026-12-20, see below |
+
+## 2026-12-20: again, with an hour of history
+
+Started by the `long-baseline` label ([run](https://github.com/Joxejaime/devops-portfolio/actions/runs/50641637101)), one run each. Reports: [errors](alerts-checkout-errors-long.md), [latency](alerts-checkout-latency-long.md).
+
+| Experiment | Held for | First page | Ticket suppressed | Page resolved after the fault ended | Other SLO | Verdict |
+|---|---|---|---|---|---|---|
+| checkout-error-injection | 30 min | 223 s | 941 s | 312 s | quiet | held |
+| checkout-latency-injection | 30 min | 339 s | 967 s | 308 s | quiet | held |
+
+| # | Finding | Action | Status |
+|---|---|---|---|
+| 8 | The latency page came after 339 s, not the 9 minutes the simulator gives. The simulator assumes steady traffic, and the experiment's own requests add to it while the fault is on. | Read simulator times as estimates for steady traffic. | Done (documented) |
 
 ## Template for the next one
 Copy a scenario from `chaos/scenarios/`, change the hypothesis and fault, run it, commit the report here, and add a row to the table above.
