@@ -1,0 +1,3 @@
+restore_app_dir: /opt/release-tracker
+# false = only fill an empty database. true = replace live data, after keeping a copy of it on the server.
+restore_replace_data: false

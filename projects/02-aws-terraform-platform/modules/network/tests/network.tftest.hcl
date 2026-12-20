@@ -82,6 +82,19 @@ run "one_nat_per_zone_when_resilience_is_requested" {
   }
 }
 
+run "no_nat_gateway_when_disabled" {
+  command = plan
+
+  variables {
+    enable_nat_gateway = false
+  }
+
+  assert {
+    condition     = length(aws_nat_gateway.this) == 0 && length(aws_eip.nat) == 0 && length(aws_route.private_nat) == 0
+    error_message = "enable_nat_gateway = false must create no NAT gateway, no Elastic IP and no private default route."
+  }
+}
+
 run "flow_logs_retention_follows_the_variable" {
   command = plan
 

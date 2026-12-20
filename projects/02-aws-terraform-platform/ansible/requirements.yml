@@ -1,0 +1,8 @@
+# Exact versions only: scripts/check_supply_chain.py fails on a range.
+collections:
+  - name: amazon.aws # the Session Manager connection and the EC2 inventory
+    version: 12.2.0
+  - name: ansible.posix # the JSON output that project 08 turns into a postmortem
+    version: 2.2.2
+  - name: community.docker
+    version: 5.4.2

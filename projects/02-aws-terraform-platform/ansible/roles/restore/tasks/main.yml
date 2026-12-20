@@ -1,0 +1,43 @@
+- name: Look for the orders table
+  ansible.builtin.command:
+    cmd: docker compose exec -T db psql -U orders -d orders -Atc "SELECT to_regclass('public.orders') IS NOT NULL"
+    chdir: "{{ restore_app_dir }}"
+  register: restore_table
+  changed_when: false
+
+- name: Look for data in it
+  ansible.builtin.command:
+    cmd: docker compose exec -T db psql -U orders -d orders -Atc "SELECT EXISTS (SELECT 1 FROM orders)"
+    chdir: "{{ restore_app_dir }}"
+  register: restore_rows
+  when: restore_table.stdout == 't'
+  changed_when: false
+
+- name: Decide whether there is live data to protect
+  ansible.builtin.set_fact:
+    restore_has_data: "{{ restore_table.stdout == 't' and restore_rows.stdout | default('f') == 't' }}"
+
+- name: Say why nothing is restored
+  ansible.builtin.debug:
+    msg: The database already holds orders, so it is left alone. Pass -e restore_replace_data=true to replace them.
+  when: restore_has_data and not restore_replace_data | bool
+
+- name: Keep a copy of the data about to be replaced
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail; umask 077;
+      f="before-restore/orders-$(date -u +%Y%m%dT%H%M%SZ).dump";
+      docker compose exec -T db pg_dump -U orders -d orders --format=custom > "$f.part" && mv "$f.part" "$f" && echo "$f"
+    chdir: "{{ restore_app_dir }}"
+    executable: /bin/bash
+  when: restore_has_data and restore_replace_data | bool
+  changed_when: true
+
+# recover.py does the proving: checksum, restore into a scratch database, compare with the manifest, and only then the
+# real database, which it checks again. It skips a snapshot that fails and refuses when none passes.
+- name: Restore the newest snapshot that proves itself
+  ansible.builtin.command:
+    cmd: docker compose run --rm -T recovery restore
+    chdir: "{{ restore_app_dir }}"
+  when: not restore_has_data or restore_replace_data | bool
+  changed_when: true

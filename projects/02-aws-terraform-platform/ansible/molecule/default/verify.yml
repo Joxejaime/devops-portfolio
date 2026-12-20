@@ -1,0 +1,67 @@
+- name: Check what the recovery left behind
+  hosts: app_host
+  become: true
+  tasks:
+    - name: Count the orders
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8090/orders/count
+      register: verify_count
+    - name: Read the password file's permissions
+      ansible.builtin.stat:
+        path: /opt/release-tracker/.env
+      register: verify_env
+    - name: Read which image runs
+      ansible.builtin.command:
+        cmd: docker compose ps release-tracker --format {{ '{{.Image}}' | quote }}
+        chdir: /opt/release-tracker
+      register: verify_image
+      changed_when: false
+    - name: Require the three orders, a private password and project 03's digest
+      ansible.builtin.assert:
+        that:
+          - verify_count.json.orders == 3
+          - verify_env.stat.mode == '0600' and verify_env.stat.pw_name == 'root'
+          - verify_image.stdout is search('@sha256:[0-9a-f]{64}$')
+
+    - name: Add an order that no snapshot has
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8090/orders
+        method: POST
+        body_format: json
+        body: {sku: after-snapshot, qty: 1, price_cents: 1}
+        status_code: 201
+    - name: Replace live data on purpose
+      ansible.builtin.include_role:
+        name: restore
+      vars:
+        restore_replace_data: true
+    - name: Count the orders after the replacement
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8090/orders/count
+      register: verify_replaced
+    - name: Look for the copy of the replaced data
+      ansible.builtin.find:
+        paths: /opt/release-tracker/before-restore
+        patterns: "*.dump"
+      register: verify_copy
+    - name: Require the snapshot's orders and a copy of what was replaced
+      ansible.builtin.assert:
+        that:
+          - verify_replaced.json.orders == 3
+          - verify_copy.matched == 1
+          - verify_copy.files[0].size > 0
+
+    - name: Try to deploy an image by tag
+      block:
+        - name: Run the app role with a tag
+          ansible.builtin.include_role:
+            name: app
+          vars:
+            app_image: ghcr.io/joxejaime/release-tracker:latest
+        - name: Fail if the tag was accepted
+          ansible.builtin.fail:
+            msg: ACCEPTED_A_TAG
+      rescue:
+        - name: Require the refusal to come from the check
+          ansible.builtin.assert:
+            that: ansible_failed_task.name is search('Refuse an image')

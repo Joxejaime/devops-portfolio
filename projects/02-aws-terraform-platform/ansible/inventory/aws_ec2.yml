@@ -1,0 +1,20 @@
+# Finds the server by its Name tag, so a replacement needs no change here, and reaches it through Session Manager:
+# no SSH key and no open port 22.
+#
+# WRITTEN, NOT YET RUN against a real server. Needs, on the machine that runs Ansible:
+#   - AWS credentials from the normal chain, AWS_REGION, and the session-manager-plugin binary
+#   - ANSIBLE_SSM_BUCKET: a bucket WITHOUT versioning that the connection uses to pass files (do not use the snapshot
+#     bucket: it is versioned, so passed files would stay in its history)
+plugin: amazon.aws.aws_ec2
+filters:
+  tag:Name: release-tracker-dev-host # envs/dev-host; production is not listed, so this can never touch it
+  instance-state-name: running
+hostnames: [instance-id]
+groups:
+  app_host: true
+compose:
+  ansible_connection: "'amazon.aws.aws_ssm'"
+  ansible_aws_ssm_instance_id: instance_id
+  ansible_aws_ssm_region: placement.region
+  ansible_aws_ssm_bucket_name: lookup('env', 'ANSIBLE_SSM_BUCKET')
+  app_backup_store: lookup('env', 'BACKUP_STORE')

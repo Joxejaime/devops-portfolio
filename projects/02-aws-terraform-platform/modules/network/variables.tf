@@ -25,6 +25,12 @@ variable "az_count" {
   }
 }
 
+variable "enable_nat_gateway" {
+  description = "false = no NAT gateway: private subnets get no route out. For layouts whose only host is public (envs/dev-host)."
+  type        = bool
+  default     = true
+}
+
 variable "single_nat_gateway" {
   description = "true = one shared NAT gateway (cheap, single-AZ egress risk); false = one per AZ (resilient)."
   type        = bool

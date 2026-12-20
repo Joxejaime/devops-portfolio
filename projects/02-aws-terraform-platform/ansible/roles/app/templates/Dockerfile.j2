@@ -1,0 +1,15 @@
+# {{ ansible_managed }}
+# Project 08's recovery tools and demo service, built on the server. PostgreSQL's own image is the base so that
+# pg_dump and pg_restore are the same version as the database they talk to.
+FROM {{ app_postgres_image }}
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends python3-venv awscli \
+    && rm -rf /var/lib/apt/lists/* \
+    && python3 -m venv /venv
+ENV PATH=/venv/bin:/usr/lib/postgresql/16/bin:/usr/local/bin:/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+WORKDIR /app
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+USER postgres
+ENTRYPOINT []

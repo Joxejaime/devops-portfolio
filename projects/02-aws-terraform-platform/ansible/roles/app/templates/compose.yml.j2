@@ -1,0 +1,54 @@
+# {{ ansible_managed }}
+name: release-tracker
+services:
+  release-tracker: # project 01's image, by digest
+    image: {{ app_image }}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports: ["8080:8080"]
+
+  db:
+    image: {{ app_postgres_image }}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: orders
+      POSTGRES_DB: orders
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing}
+    volumes: ["db-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, orders, -d, orders]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  orders: # project 08's demo service: the data that has to come back
+    image: &recovery release-tracker-recovery:local
+    build: &build
+      context: ./recovery
+    restart: unless-stopped
+    command: [python, demo/orders.py]
+    environment: &env
+      DATABASE_URL: postgresql://orders:${POSTGRES_PASSWORD}@db:5432/orders
+      ORDERS_HOST: 0.0.0.0
+      PORT: "8090"
+      BACKUP_STORE: {{ app_backup_store }}
+    ports: ["127.0.0.1:8090:8090"] # not reachable from outside the server
+    depends_on:
+      db: {condition: service_healthy}
+
+  recovery: # run on demand: docker compose run --rm recovery <snapshot|restore|validate>
+    image: *recovery
+    build: *build
+    profiles: [tools]
+    entrypoint: [python, scripts/recover.py]
+    environment: *env
+{% if app_backup_store.startswith('/') %}
+    volumes: ["{{ app_backup_store }}:{{ app_backup_store }}"]
+{% endif %}
+    depends_on:
+      db: {condition: service_healthy}
+
+volumes:
+  db-data:

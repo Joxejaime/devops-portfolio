@@ -1,0 +1,15 @@
+- name: Check that both services answer
+  ansible.builtin.uri:
+    url: "{{ item }}"
+  loop: "{{ verify_urls }}"
+  register: verify_answer
+  retries: 15
+  delay: 2
+  until: verify_answer is succeeded
+
+# A health check cannot tell a restored database from an empty one, so the data is checked as well.
+- name: Check the data and write through the service
+  ansible.builtin.command:
+    cmd: docker compose run --rm -T recovery validate --smoke-url http://orders:8090
+    chdir: "{{ verify_app_dir }}"
+  changed_when: false # the test order is removed again

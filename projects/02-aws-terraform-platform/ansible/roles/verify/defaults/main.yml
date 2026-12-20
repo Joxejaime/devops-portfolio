@@ -1,0 +1,2 @@
+verify_app_dir: /opt/release-tracker
+verify_urls: ["http://127.0.0.1:8080/healthz", "http://127.0.0.1:8090/healthz"]
