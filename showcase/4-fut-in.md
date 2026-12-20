@@ -152,6 +152,24 @@ RDS and compares every table's row count.
 Not covered: it ran over plain HTTP with demo settings, sign-in and the web screens were not tried, autoscaling and a
 failed task were not exercised, production has no copy of it, and the pipeline does not deploy to it.
 
+## The Kubernetes version, written and not yet run
+
+Written on 2026-12-15 beside the ECS version, for the same move: an EKS cluster with two `t3.small` servers and the
+same RDS database module, switched off by default so that only IAM roles exist.
+
+- **Manifests (Kustomize):** a deployment, service, ALB ingress, a Horizontal Pod Autoscaler (2 to 4 pods at 60% CPU),
+  a pod disruption budget and a network policy, with a dev overlay.
+- **Deploy and restore:** a workflow installs the load balancer controller, copies settings from Parameter Store into
+  a Kubernetes secret, applies the manifests and waits for `/health`. A restore job loads the newest verified backup
+  and passes only if the checksum and every table's row count match.
+- **Decisions:** Pod Identity instead of IRSA, no NAT gateway, `kubectl` from Actions instead of Argo CD because the
+  repository is private (Argo CD from [03](../projects/03-k8s-gitops) can replace that step later).
+- **Cost while on:** about $0.18 an hour, roughly $130 a month at list prices, against about $50 for the ECS version,
+  because the EKS control plane is billed on its own. ECS stays the cheaper next step.
+
+**Not proven:** it has been formatted and validated, not planned or applied. HTTPS on the ingress, a production overlay,
+node autoscaling and alarms for it are not written yet.
+
 ## What CI and the first real deploy caught, rather than me
 
 - A production check rejected 23.7% of valid random JWT secrets, so about one deploy in four would not have started.
@@ -226,6 +244,7 @@ failed task were not exercised, production has no copy of it, and the pipeline d
   verified backup). The app is not publicly released: production's web shows the home page, the legal pages and
   "open in FutIn" links, with the web app unlisted, and the Google Play closed-test build points at it. Its usage is small
   and measured above (1,941 requests in 4 days, 20 accounts, 18 sign-ups); I have not measured it under a larger group.
+- **The Kubernetes version.** Written, not yet planned, applied or rehearsed (see above).
 - **The next environment under load.** It was rehearsed once on dev with demo settings; HTTPS, sign-in, autoscaling,
   recovery from a failed task and a production copy are untested.
 - **Dev pausing itself, beyond one pause.** It is applied, paused and was woken once on 2026-12-14 (see above); the wake-up

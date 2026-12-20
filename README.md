@@ -13,6 +13,27 @@ I'm a part-time freelance DevOps and cloud consultant since 2023 and co-founder 
 - **Failures written up:** an outage drill on 2026-11-30 (alarm fired after 8 min 6 s) and production's launch-day alarms ([postmortem](showcase/evidence/postmortem-2026-12-10-production-bring-up.md)).
 - **Not proven:** an outage that affected real users, an Argo CD sync on a persistent cluster, and scale beyond about 20 accounts ([the full list](#what-is-proven-and-what-is-not)).
 
+**Skills, with where each one runs.** FutIn first, because it is the real product. *Live* means running on AWS now;
+*rehearsed* means applied once and switched off; *CI* means it runs in GitHub Actions; *written* means not run yet.
+
+| Skill | Where it runs | Status |
+|---|---|---|
+| AWS | FutIn: EC2, VPC, ECR, S3, Parameter Store, CloudWatch, Route 53, Lambda, IAM with OIDC | Live |
+| Terraform | FutIn: dev and production, plan on every push, manual apply in a GitHub Environment, Checkov and TFLint | Live |
+| CI/CD | FutIn: GitHub Actions builds, tests, scans and deploys over OIDC and SSM, then smoke-tests over HTTPS | Live |
+| Docker | FutIn: the API, PostgreSQL and Caddy run in Docker Compose on each server; hardened image with a Trivy gate | Live |
+| Serverless | FutIn: an uptime probe Lambda behind the `app-down` alarm; a wake-up Lambda that starts the paused dev server | Live |
+| Monitoring and SLOs | FutIn: 20 CloudWatch alarms, two SLOs, burn-rate alarms. [04](projects/04-observability-slo): Prometheus, Alertmanager, Grafana | Live / CI |
+| Backups and disaster recovery | FutIn: every nightly backup restored and checked before upload, restore drills. [08](projects/08-disaster-recovery-autopilot): recovery playbooks | Live / CI |
+| Load balancing and scaling | FutIn's next environment: ECS Fargate behind an ALB with autoscaling, RDS, the newest backup loaded and checked | Rehearsed once (2026-12-14) |
+| Kubernetes | [03](projects/03-k8s-gitops): Argo CD sync and self-heal on a kind cluster. FutIn: EKS module and manifests with an HPA, PDB and network policy | CI / Written |
+| Networking and security | FutIn: own VPC, no SSH (port 22 closed), no stored keys, encrypted database connections, a pen test with 119 of 119 attacks blocked | Live |
+| Python and Bash | FutIn's deploy, backup and drill scripts in Bash. Components 05 to 08 in Python | Live / CI |
+| Configuration | FutIn's servers are set up by Terraform user data and changed over SSM Run Command | Live |
+
+Not here yet: centralized logs (FutIn keeps structured JSON logs with request IDs on each server), Ansible, Chef or
+Puppet, and Azure or GCP.
+
 **Three projects covering the path from a commit to a deployed service, staying up under failure, and
 recovering with evidence.** Built as eight self-contained components, each with its own tests, docs, diagrams and
 CI pipeline. All eight run on GitHub Actions and the latest run of each passes; the three failures in their history
