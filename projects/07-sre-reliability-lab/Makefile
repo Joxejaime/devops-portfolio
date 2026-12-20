@@ -22,6 +22,12 @@ generate: ## Regenerate Prometheus rules from slo/shop-api.yaml
 generate-check: ## Fail if the committed rules are stale (used in CI)
 	$(PY) -m slogen generate slo/shop-api.yaml -o generated/shop-api.rules.yml --check
 
+traffic-report: ## Regenerate the SLO report on FutIn's real traffic
+	$(PY) scripts/real_traffic_report.py
+
+traffic-report-check: ## Fail if that report does not match its data (used in CI)
+	$(PY) scripts/real_traffic_report.py --check
+
 simulate: ## Replay an example incident through the burn-rate alert policies
 	$(PY) -m slogen simulate --objective 99.9 --window 30d --start-minute 10 --duration 30 --error-ratio 0.05
 
@@ -40,4 +46,4 @@ up: ## Full stack: service, traffic, Prometheus, Alertmanager, Grafana (http://l
 down: ## Stop the stack
 	docker compose down -v
 
-.PHONY: help test lint check generate generate-check simulate demo chaos-errors chaos-latency up down
+.PHONY: help test lint check generate generate-check traffic-report traffic-report-check simulate demo chaos-errors chaos-latency up down

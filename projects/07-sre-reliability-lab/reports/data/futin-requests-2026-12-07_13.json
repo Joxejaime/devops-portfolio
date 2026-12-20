@@ -1,0 +1,26 @@
+{
+  "subject": "FutIn API requests, dev and production",
+  "period": {"first_day": "2026-12-07", "last_day": "2026-12-13", "timezone": "UTC"},
+  "provenance": {
+    "origin": "The API's own request metric in CloudWatch",
+    "read_from_aws_on": "2026-12-14",
+    "how": "Transcribed by hand from the 'Usage per day' table and the 'Requests' row in showcase/4-fut-in.md, not read from CloudWatch by this project",
+    "transcribed_on": "2026-12-19",
+    "notes": [
+      "Dev's figures include its demo traffic.",
+      "Production has run since 2026-12-10 20:19 UTC; null means not live that day.",
+      "The page gives slow requests per day for both environments together, and server errors for the week only."
+    ]
+  },
+  "slo": {"availability_percent": 99.5, "latency_percent": 95, "latency_threshold_ms": 250},
+  "days": [
+    {"day": "2026-12-07", "dev": 660, "production": null, "slow": 18},
+    {"day": "2026-12-08", "dev": 737, "production": null, "slow": 15},
+    {"day": "2026-12-09", "dev": 982, "production": null, "slow": 21},
+    {"day": "2026-12-10", "dev": 8, "production": 14, "slow": 0},
+    {"day": "2026-12-11", "dev": 203, "production": 1058, "slow": 46},
+    {"day": "2026-12-12", "dev": 13, "production": 761, "slow": 12},
+    {"day": "2026-12-13", "dev": 40, "production": 108, "slow": 3}
+  ],
+  "published_totals": {"dev": 2643, "production": 1941, "requests": 4584, "slow": 115, "server_errors": 0}
+}

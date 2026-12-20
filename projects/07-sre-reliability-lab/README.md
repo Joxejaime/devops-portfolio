@@ -33,6 +33,7 @@ flowchart LR
 | Dashboards provisioned as code | `observability/grafana/` |
 | Runbooks tied to alerts, a game-day playbook, a postmortem template | `docs/`, `postmortems/` |
 | Game-day log with findings and follow-ups | `game-days/` |
+| An SLO report on real traffic, generated from dated counts and checked in CI | `reports/`, `scripts/real_traffic_report.py` |
 
 ## Quick start
 
@@ -40,9 +41,10 @@ Python 3.11+ and PyYAML. Docker is only needed for the full Prometheus/Alertmana
 
 ```bash
 pip install -r requirements.txt
-make test            # 34 tests (about 30 s: they run real chaos experiments)
+make test            # 41 tests (about 30 s: they run real chaos experiments)
 make generate        # regenerate generated/shop-api.rules.yml from slo/shop-api.yaml
 make simulate        # replay a 30-minute, 5% error incident through the alert policies
+make traffic-report  # regenerate the SLO report on FutIn's real traffic
 python3 -m slogen budget --objective 99.9 --window 30d --good 9995000 --total 10000000
 
 make demo            # demo service on :8081 (fault injection enabled, lab token)
@@ -82,11 +84,22 @@ The latency fault produced zero errors, so an availability-only alert would have
 burned. The log also records the runner's own flaws that were found and fixed (an untested blast-radius claim,
 a "recovery time" that was really the window length) and the follow-ups still open.
 
+## Evidence: a week of real traffic
+
+[SLO report, 2026-12-07 to 2026-12-13](reports/futin-slo-2026-12-07_13.md): FutIn's 4,584 requests put through this project's
+error-budget maths. The latency objective (95% under 250 ms) was met with 50% of the allowance used, and the worst day burned at
+0.73x. No server errors in 4,584 requests supports an availability of at least about 99.93%, if requests fail independently.
+
+The report also found two gaps. A 5-minute alarm window holds about 4 requests on production's busiest day, so one error crosses
+the short threshold. And the alarms, as published, watch errors only: nothing pages when requests get slow.
+
+**What this does not prove:** the counts are daily and were copied by hand from the FutIn page, so a burst inside a day would not show.
+
 ## What has and has not been verified
 
 | Verified (run in the build environment) | Not verified (needs a run) |
 |---|---|
-| All 34 tests pass, including live chaos experiments against the demo service; CI syntax-checks the generated rules with `promtool check rules` | Prometheus *evaluating* those rules against real series: `promtool` proves they parse, not that they fire correctly |
+| All 41 tests pass, including live chaos experiments against the demo service; CI syntax-checks the generated rules with `promtool check rules` | Prometheus *evaluating* those rules against real series: `promtool` proves they parse, not that they fire correctly |
 | Generated rules file is reproducible from the SLO file (`--check`) | Alerts **firing** in Alertmanager: the 20 s experiments are far too short; the runner projects alert behaviour with the simulator instead |
 | Simulator and budget maths covered by tests and exercised from the CLI | `docker compose up` (no Docker daemon was available); only `docker compose config` was run |
 | Config checks: rule file structure, dashboard JSON, compose file | Grafana rendering with real data |
@@ -97,10 +110,11 @@ spoofed client addresses and a login load burst, then damaged backups and broken
 infrastructure: the login-burst game day led to a CloudWatch alarm on low CPU credits, created by Terraform on the
 live instance. It has fired once for real: for 55 minutes on 2026-12-10, when the new production host used up its CPU
 credits on launch day. The experiments themselves ran on a development PC under Docker Desktop, not on the AWS server, and
-the runner and simulator code from this project were not used there.
+the chaos runner from this project was not used there. The simulator and budget code have since been run on FutIn's published
+request counts (the report above), not on the server.
 
 ## Limitations and next steps
-One service, two fault types, single runs on one machine, and no real traffic mix. Next: a 15-minute run with
+One service, two fault types, single runs on one machine, and no real traffic mix in the experiments. Next: a 15-minute run with
 Prometheus up to watch a page arrive in Alertmanager, a downstream-dependency timeout scenario, a saturation scenario,
 and a real postmortem once there is a real incident (`postmortems/` deliberately contains only a template: it would
 be dishonest to invent incidents).
@@ -112,6 +126,7 @@ generated/        Prometheus rules (generated)          chaos/          experime
 demo/             service under test + load generator   observability/  Prometheus, Alertmanager, Grafana
 docs/             methodology, playbook, runbooks       game-days/      reports and findings log
 postmortems/      template                              tests/          unit + live experiment tests
+reports/          SLO report on FutIn's real traffic, with its data
 ```
 
 ## License
