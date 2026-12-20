@@ -12,7 +12,7 @@
     owner: root
     group: root
     mode: "0750"
-  loop: ["{{ app_dir }}", "{{ app_dir }}/recovery", "{{ app_dir }}/before-restore"]
+  loop: ["{{ app_dir }}", "{{ app_dir }}/recovery"]
 
 - name: Create the snapshot directory when snapshots stay on the server
   ansible.builtin.file:
@@ -23,15 +23,14 @@
     mode: "0750"
   when: app_backup_store.startswith('/')
 
+# Made on the server, so it never passes through the machine that runs Ansible or the connection's transfer bucket.
 - name: Generate the database password once, on first deploy
-  ansible.builtin.copy:
-    dest: "{{ app_dir }}/.env"
-    content: "POSTGRES_PASSWORD={{ lookup('ansible.builtin.password', '/dev/null', length=32, chars=['ascii_letters', 'digits']) }}\n"
-    owner: root
-    group: root
-    mode: "0600"
-    force: false # an existing database keeps its password
-  no_log: true
+  ansible.builtin.shell:
+    cmd: >-
+      umask 077;
+      printf 'POSTGRES_PASSWORD=%s\n' "$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')" > .env.new && mv .env.new .env
+    chdir: "{{ app_dir }}"
+    creates: "{{ app_dir }}/.env" # an existing database keeps its password
 
 - name: Copy project 08's recovery tools
   ansible.builtin.copy:

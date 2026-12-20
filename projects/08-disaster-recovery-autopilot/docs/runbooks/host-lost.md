@@ -22,7 +22,7 @@ ansible-playbook recover.yml --tags verify
 | "found no server to work on" | The server is not running yet, or its Name tag differs from `ansible/inventory/aws_ec2.yml` |
 | "Wait until the server accepts a session" | Session Manager has not registered it: check the instance role and outbound HTTPS |
 | "no snapshot verified" | Every snapshot failed its checks. Nothing was restored. Keep the empty database and find an older copy in the bucket's versions |
-| "already holds orders" | The database is not empty, so it was left alone. To replace it on purpose: `-e restore_replace_data=true` (a copy is kept in `before-restore/`) |
+| "already holds data" | The database is not empty, so it was left alone. To replace it on purpose: `-e restore_replace_data=true` (a copy is kept in `before-restore/`) |
 
 ## What it cannot do
 Writes made after the last nightly snapshot are lost. If the old server still exists but does not answer, Terraform

@@ -35,10 +35,14 @@
         name: restore
       vars:
         restore_replace_data: true
+        restore_restart_services: [orders]
     - name: Count the orders after the replacement
       ansible.builtin.uri:
         url: http://127.0.0.1:8090/orders/count
       register: verify_replaced
+      retries: 10
+      delay: 2
+      until: verify_replaced is succeeded
     - name: Look for the copy of the replaced data
       ansible.builtin.find:
         paths: /opt/release-tracker/before-restore

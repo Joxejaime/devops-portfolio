@@ -79,6 +79,16 @@ molecule test                                  # needs only Docker: sets up a se
 ansible-playbook recover.yml                   # AWS: needs envs/dev-host applied, see inventory/aws_ec2.yml
 ```
 
+**Using it for another product.** Product values are variables, so the tasks stay the same:
+
+| Role | What to change |
+|---|---|
+| `baseline`, `docker` | Nothing (`baseline_swap_mb` if you like) |
+| `restore` | `restore_command`, the database names, `restore_probe_table`, `restore_restart_services` |
+| `verify` | `verify_urls`, `verify_command` |
+| `app` | Replace it: this one is written for `release-tracker` and the orders service |
+| inventory | Name tag, region, file-transfer bucket, snapshot store |
+
 **What the container tests do not prove:** the Session Manager connection, the instance role reading S3, swap (a container
 cannot add it) and real timings. Docker comes from its repository at the current version, not a pinned one.
 

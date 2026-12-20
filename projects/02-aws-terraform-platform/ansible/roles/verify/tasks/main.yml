@@ -10,6 +10,6 @@
 # A health check cannot tell a restored database from an empty one, so the data is checked as well.
 - name: Check the data and write through the service
   ansible.builtin.command:
-    cmd: docker compose run --rm -T recovery validate --smoke-url http://orders:8090
+    cmd: "{{ verify_command }}"
     chdir: "{{ verify_app_dir }}"
   changed_when: false # the test order is removed again
