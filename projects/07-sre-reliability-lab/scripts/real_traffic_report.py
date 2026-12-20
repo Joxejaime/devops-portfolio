@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""SLO report on FutIn's real traffic, from the daily counts in reports/data/.
+"""SLO report on FutIn's real traffic, from the CloudWatch counts in reports/data/.
 
     python scripts/real_traffic_report.py            # write the report
     python scripts/real_traffic_report.py --check    # fail if the committed report is stale
 
-It refuses to write anything when the daily rows do not add up to the published totals.
+It refuses to write anything when the five-minute buckets, the daily rows and the published totals do not agree.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ import argparse
 import json
 import math
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -23,14 +24,14 @@ from slogen.simulate import Incident, budget_report, minutes, simulate  # noqa: 
 DATA = ROOT / "reports" / "data" / "futin-requests-2026-12-07_13.json"
 REPORT = ROOT / "reports" / "futin-slo-2026-12-07_13.md"
 
-# FutIn's deployed burn alarms, as showcase/4-fut-in.md describes them: 7.2% over 1 h and 5 min, 3% over 6 h and
-# 30 min. Against a 0.5% error budget those are the 14.4x and 6x policies. The page does not say how many periods
-# an alarm waits, so one minute is assumed here.
+# FutIn's deployed burn alarms, read from CloudWatch on 2026-12-20: 7.2% over 1 h and 5 min, 3% over 6 h and 30 min,
+# each after one evaluation period. Against a 0.5% error budget those are the 14.4x and 6x policies.
 FUTIN_ALARMS = (
     BurnPolicy("Fast burn", "1h", "5m", 14.4, "page", 1, "7.2% errors"),
     BurnPolicy("Slow burn", "6h", "30m", 6.0, "page", 1, "3% errors"),
 )
 ASSUMED_SLO_WINDOW = "30d"
+BUCKET_MINUTES = 5
 
 
 class DataError(ValueError):
@@ -45,6 +46,13 @@ def check_totals(data: dict) -> None:
     wrong = [f"{key}: days add up to {value}, page says {published[key]}" for key, value in summed.items() if value != published[key]]
     if published["server_errors"] != 0:
         wrong.append(f"server_errors: the report text is written for 0, data says {published['server_errors']}")
+    for day in days:
+        rows = {env: [b for b in data["buckets"][env] if b[0].startswith(day["day"])] for env in ("dev", "production")}
+        found = {env: sum(b[1] for b in rows[env]) for env in rows}
+        found["slow"] = sum(b[2] for env in rows for b in rows[env])
+        wrong += [f"{day['day']} {key}: buckets add up to {n}, the day says {day[key]}" for key, n in found.items() if n != (day[key] or 0)]
+    if any(b[3] for env in data["buckets"] for b in data["buckets"][env]):
+        wrong.append("server_errors: a bucket holds one, the total says 0")
     if wrong:
         raise DataError("; ".join(wrong))
 
@@ -61,6 +69,41 @@ def zero_failure_bound(total: int) -> float:
 def failures_to_cross(requests: float, threshold: float) -> int:
     """Fewest failed requests that put a window of this size above the threshold (it must be exceeded, not met)."""
     return math.floor(threshold * max(1, round(requests)) + 1e-9) + 1
+
+
+class Traffic:
+    """One environment's week in five-minute steps, for asking what a sliding window would have seen."""
+
+    def __init__(self, data: dict, env: str):
+        start = datetime.fromisoformat(data["period"]["first_day"] + "T00:00+00:00")
+        end = datetime.fromisoformat(data["period"]["last_day"] + "T00:00+00:00") + timedelta(days=1)
+        if env == "production":
+            start = datetime.fromisoformat(data["production_live_from"])
+        self.start, step = start, timedelta(minutes=BUCKET_MINUTES)
+        self.requests, self.slow = [0] * ((end - start) // step), [0] * ((end - start) // step)
+        for at, requests, slow, _ in data["buckets"][env]:
+            index = (datetime.fromisoformat(at) - start) // step
+            self.requests[index], self.slow[index] = requests, slow
+
+    def window(self, last: int, length: str) -> tuple[int, int]:
+        """Requests and slow requests in the window that ends with this bucket."""
+        span = slice(max(0, last + 1 - minutes(length) // BUCKET_MINUTES), last + 1)
+        return sum(self.requests[span]), sum(self.slow[span])
+
+    def judged(self, minimums: dict, *windows: str) -> float:
+        """Share of the time when every one of these windows held enough requests to be judged."""
+        steps = range(len(self.requests))
+        return sum(all(self.window(i, w)[0] >= minimums[w] for w in windows) for i in steps) / len(steps)
+
+    def worst_slow(self, minimums: dict, window: str) -> tuple[float, int, int, str]:
+        """Highest slow ratio among the windows with enough requests: ratio, slow, requests, end time."""
+        best = (0.0, 0, 0, "")
+        for i in range(len(self.requests)):
+            requests, slow = self.window(i, window)
+            if requests >= minimums[window] and slow / requests > best[0]:
+                end = self.start + timedelta(minutes=BUCKET_MINUTES * (i + 1))
+                best = (slow / requests, slow, requests, f"{end:%Y-%m-%d %H:%M}")
+        return best
 
 
 def pct(value: float, digits: int = 1) -> str:
@@ -119,37 +162,56 @@ def availability_section(data: dict) -> list[str]:
     ]
 
 
+def latency_burst_section(data: dict) -> list[str]:
+    minimums, rows = data["alarm_minimum_requests"], []
+    for env in ("dev", "production"):
+        traffic = Traffic(data, env)
+        for window in ("5m", "30m", "1h", "6h"):
+            ratio, slow, requests, end = traffic.worst_slow(minimums, window)
+            rows.append([env, window, f"{slow} of {requests}", pct(ratio), end])
+    return [
+        "### Inside the days",
+        "",
+        "Daily figures hide bursts, so this looks at every window in five-minute steps and keeps the slowest one that held enough",
+        "requests to judge (the same minimums FutIn's alarms use):",
+        "",
+        *table(["Environment", "Window", "Slow requests", "Share slow", "Window ended (UTC)"], rows),
+        "There were bursts. Production's worst came a little over an hour after the closed test moved there, and they were small: a",
+        "handful of requests each. None of these would have paged under this project's two paging policies, which need 72% slow over",
+        "1 h and 5 min, or 30% over 6 h and 30 min. I have not looked into what made those requests slow.",
+        "",
+    ]
+
+
 def alarm_volume_section(data: dict) -> list[str]:
-    per_day = data["published_totals"]["requests"] / len(data["days"])
-    busiest = max(data["days"], key=lambda d: d["production"] or 0)
-    budget = 1 - data["slo"]["availability_percent"] / 100
+    minimums, budget = data["alarm_minimum_requests"], 1 - data["slo"]["availability_percent"] / 100
+    traffic = {env: Traffic(data, env) for env in ("dev", "production")}
     rows = []
     for policy in FUTIN_ALARMS:
         threshold = policy.burn_rate * budget
-        for window in (policy.long_window, policy.short_window):
-            share = minutes(window) / 1440
-            peak = busiest["production"] * share
-            crossing = str(failures_to_cross(peak, threshold))
-            rows.append([policy.name, window, pct(threshold), f"{per_day * share:.1f}", f"{peak:.1f}", crossing])
-    short = busiest["production"] * 5 / 1440
-    header = ["Alarm", "Window", "Threshold", "Requests, average day", "Requests, busiest production day", "Errors that cross it"]
+        windows = (policy.long_window, policy.short_window)
+        for window in windows:
+            least = minimums[window]
+            shares = [pct(traffic[env].judged(minimums, window)) for env in traffic]
+            rows.append([policy.name, window, pct(threshold), str(least), str(failures_to_cross(least, threshold)), *shares])
+        shares = [f"**{pct(traffic[env].judged(minimums, *windows))}**" for env in traffic]
+        rows.append([f"**{policy.name}**", "**both**", "", "", "", *shares])
+    fast = traffic["production"].judged(minimums, "1h", "5m")
+    slow = traffic["production"].judged(minimums, "6h", "30m")
+    header = ["Alarm", "Window", "Threshold", "Minimum requests", "Errors to cross it then", "Dev could judge", "Production could judge"]
     return [
-        "## Is there enough traffic for the burn alarms?",
+        "## Could the burn alarms have fired?",
         "",
-        "FutIn's deployed alarms compare the server-error ratio with 7.2% (over 1 h and 5 min) and 3% (over 6 h and 30 min). Each",
-        f"environment has its own set. Requests per window, if traffic were spread evenly over the day ({per_day:.0f} a day is the week's",
-        f"average for both environments; production's busiest day was {busiest['day']} with {busiest['production']:,}):",
+        "Mostly not. FutIn's alarms compare the server-error ratio with a threshold, and count a window with too few requests as healthy.",
+        "The last two columns are the share of the week when a window held enough requests to be judged at all:",
         "",
         *table(header, rows),
-        f"Even on production's busiest day a 5-minute window holds about {short:.0f} requests, so **one** failed request crosses the short",
-        "threshold. The short windows carry almost no information at this volume and the long windows do the deciding.",
+        f"An alarm needs both of its windows, so in production the fast one could judge {pct(fast, 0)} of the time and the slow one",
+        f"{pct(slow, 0)}. The rest of the time `OK` meant 'not enough requests', not 'healthy'. The minimums are still right:",
+        "without them, one error in a quiet hour would page someone. The `app-down` probe does not depend on traffic, so it covers the quiet hours.",
         "",
-        "FutIn also counts a window with too few requests as healthy. That stops one error from paging, and it means an `OK` at this",
-        "traffic can be 'not enough requests to judge'. The minimum is not on the page, so this report cannot say how many of the week's",
-        "windows were judged.",
-        "",
-        "The FutIn page says no burn-rate alarm changed state that week (alarm history, read 2026-12-14). That covers **errors only**:",
-        "as the page describes them, all six alarms per environment watch the error ratio, and none watches latency.",
+        "No burn-rate alarm left `OK` that week (alarm history, read 2026-12-20). That covers **errors only**: the alarm definitions",
+        "read the same day show that all six per environment watch the error ratio, and none watches latency.",
         "",
     ]
 
@@ -172,13 +234,13 @@ def simulation_section(data: dict) -> list[str]:
         "None of this happened. It is `slogen simulate` replaying a constant incident of 8 hours, with constant traffic, no history before",
         f"it and enough requests in every window. The {ASSUMED_SLO_WINDOW} SLO window is an assumption.",
         "",
-        "**Server errors, through FutIn's published thresholds** (assuming an alarm fires on its first minute over the line):",
+        "**Server errors, through FutIn's published thresholds** (each alarm fires after one evaluation period, taken here as a minute):",
         "",
         *table(header, simulated_rows(data["slo"]["availability_percent"], FUTIN_ALARMS, (1.0, 0.1, 0.05), 480)),
         "These alarms need the API to answer with errors. A stopped API reports no requests at all, and an empty window counts as",
         "healthy, so a full stop should be caught by the `app-down` probe and not by these.",
         "",
-        "**Slow requests, through this project's two paging policies.** The FutIn page describes no latency alarm; this is what one",
+        "**Slow requests, through this project's two paging policies.** FutIn has no latency alarm; this is what one",
         "would do with the 95% objective:",
         "",
         *table(header, simulated_rows(data["slo"]["latency_percent"], POLICIES[:2], (1.0, 0.5, 0.2), 480)),
@@ -192,15 +254,15 @@ def closing_section() -> list[str]:
     return [
         "## What this does not prove",
         "",
-        "- **That no burst crossed a threshold.** Daily counts hide anything shorter than a day. Only per-minute data could show it.",
         "- **That the alarms work.** None has fired on real traffic.",
+        "- **The exact minutes an alarm could judge.** The windows here move in five-minute steps; CloudWatch can evaluate more often.",
         "- **Anything about scale.** 4,584 requests from a closed test, part of them dev's demo traffic, is a small sample.",
         "",
         "## What I would do next",
         "",
-        "1. Read per-minute request, error and slow counts from CloudWatch and replace the hand-copied file.",
-        "2. Decide whether the latency objective gets an alarm. As published, it is measured and nothing pages on it.",
-        "3. Publish the minimum request count next to the alarm thresholds, so an `OK` can be read correctly.",
+        "1. Decide whether the latency objective gets an alarm. Today it is measured and nothing pages on it.",
+        "2. Send a steady trickle of synthetic requests, so the alarms can judge quiet hours too.",
+        "3. Find out what was slow on 2026-12-11.",
         "",
     ]
 
@@ -215,12 +277,14 @@ def render(data: dict) -> str:
         "",
         "Real traffic from [FutIn](../../../showcase/4-fut-in.md), the product I run on AWS, put through this lab's error-budget maths.",
         "",
-        f"**Source:** CloudWatch, read on {source['read_from_aws_on']}. The daily counts were copied by hand from the FutIn page into",
-        f"[`{DATA.name}`](data/{DATA.name}) on {source['transcribed_on']}; this project has not read CloudWatch itself. The script",
-        "fails if the days do not add up to the page's totals.",
+        f"**Source:** CloudWatch, one-minute data read on {source['read_from_aws_on']} and kept as five-minute counts in",
+        f"[`{DATA.name}`](data/{DATA.name}). They add up exactly to the daily counts the FutIn page",
+        "published from an earlier read on 2026-12-14. The script fails if they ever stop agreeing.",
         "",
     ]
-    lines += latency_section(data) + availability_section(data) + alarm_volume_section(data) + simulation_section(data) + closing_section()
+    for section in (latency_section, latency_burst_section, availability_section, alarm_volume_section, simulation_section):
+        lines += section(data)
+    lines += closing_section()
     return "\n".join(lines).rstrip() + "\n"
 
 

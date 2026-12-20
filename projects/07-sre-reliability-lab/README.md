@@ -41,7 +41,7 @@ Python 3.11+ and PyYAML. Docker is only needed for the full Prometheus/Alertmana
 
 ```bash
 pip install -r requirements.txt
-make test            # 41 tests (about 30 s: they run real chaos experiments)
+make test            # 43 tests (about 30 s: they run real chaos experiments)
 make generate        # regenerate generated/shop-api.rules.yml from slo/shop-api.yaml
 make simulate        # replay a 30-minute, 5% error incident through the alert policies
 make traffic-report  # regenerate the SLO report on FutIn's real traffic
@@ -90,16 +90,17 @@ a "recovery time" that was really the window length) and the follow-ups still op
 error-budget maths. The latency objective (95% under 250 ms) was met with 50% of the allowance used, and the worst day burned at
 0.73x. No server errors in 4,584 requests supports an availability of at least about 99.93%, if requests fail independently.
 
-The report also found two gaps. A 5-minute alarm window holds about 4 requests on production's busiest day, so one error crosses
-the short threshold. And the alarms, as published, watch errors only: nothing pages when requests get slow.
+The report also found two gaps. Traffic is so low that production's fast burn alarm had enough requests to judge only 5% of the time, and
+the slow one 12%; the rest of the time `OK` meant "not enough requests". And the alarms watch errors only: nothing pages when requests
+get slow.
 
-**What this does not prove:** the counts are daily and were copied by hand from the FutIn page, so a burst inside a day would not show.
+**What this does not prove:** that the alarms work, since none has fired on real traffic, or anything about a larger group of users.
 
 ## What has and has not been verified
 
 | Verified (run in the build environment) | Not verified (needs a run) |
 |---|---|
-| All 41 tests pass, including live chaos experiments against the demo service; CI syntax-checks the generated rules with `promtool check rules` | Prometheus *evaluating* those rules against real series: `promtool` proves they parse, not that they fire correctly |
+| All 43 tests pass, including live chaos experiments against the demo service; CI syntax-checks the generated rules with `promtool check rules` | Prometheus *evaluating* those rules against real series: `promtool` proves they parse, not that they fire correctly |
 | Generated rules file is reproducible from the SLO file (`--check`) | Alerts **firing** in Alertmanager: the 20 s experiments are far too short; the runner projects alert behaviour with the simulator instead |
 | Simulator and budget maths covered by tests and exercised from the CLI | `docker compose up` (no Docker daemon was available); only `docker compose config` was run |
 | Config checks: rule file structure, dashboard JSON, compose file | Grafana rendering with real data |
@@ -108,9 +109,9 @@ the short threshold. And the alarms, as published, watch errors only: nothing pa
 how FutIn's reliability work is done and recorded: two game days covering container crashes, a memory runaway,
 spoofed client addresses and a login load burst, then damaged backups and broken live data. A finding became running
 infrastructure: the login-burst game day led to a CloudWatch alarm on low CPU credits, created by Terraform on the
-live instance. It has fired once for real: for 55 minutes on 2026-12-10, when the new production host used up its CPU
-credits on launch day. The experiments themselves ran on a development PC under Docker Desktop, not on the AWS server, and
-the chaos runner from this project was not used there. The simulator and budget code have since been run on FutIn's published
+live instance. It has fired once for real: for 55 minutes on 2026-12-10, when the new production host started with no
+CPU credits, as T3 servers do. That was a false alarm about load, and any new server will repeat it. The experiments themselves ran on a development PC under Docker Desktop, not on the AWS server, and
+the chaos runner from this project was not used there. The simulator and budget code have since been run on FutIn's CloudWatch
 request counts (the report above), not on the server.
 
 ## Limitations and next steps

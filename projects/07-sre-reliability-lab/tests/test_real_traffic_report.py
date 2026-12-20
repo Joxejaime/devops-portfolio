@@ -38,6 +38,20 @@ class RealTrafficReportTests(unittest.TestCase):
         self.assertEqual(self.run_main("--data", str(folder / "data.json"), "-o", str(folder / "out.md")), 1)
         self.assertFalse((folder / "out.md").exists())
 
+    def test_a_changed_bucket_is_rejected(self):
+        for column in (1, 2, 3):
+            broken = copy.deepcopy(self.data)
+            broken["buckets"]["production"][0][column] += 1
+            with self.subTest(column=column), self.assertRaisesRegex(report.DataError, "bucket"):
+                report.render(broken)
+
+    def test_windows_below_the_minimum_are_not_judged(self):
+        self.data["buckets"] = {"dev": [["2026-12-07T01:00Z", 4, 4, 0], ["2026-12-07T02:00Z", 5, 1, 0]], "production": []}
+        traffic = report.Traffic(self.data, "dev")
+        self.assertEqual(traffic.worst_slow({"5m": 5}, "5m"), (0.2, 1, 5, "2026-12-07 02:05"))
+        self.assertAlmostEqual(traffic.judged({"5m": 5}, "5m"), 1 / 2016)
+        self.assertEqual(traffic.window(24, "6h"), (9, 5))
+
     def test_check_notices_an_edited_report(self):
         out = Path(tempfile.mkdtemp()) / "out.md"
         self.assertEqual(self.run_main("-o", str(out)), 0)
