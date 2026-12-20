@@ -19,7 +19,7 @@ All four workflows run on GitHub and pass.
 - **02 on AWS** — applied and running in [FutIn](../README.md#4--applied-futin-private-product-deployed)'s AWS account, adjusted to what it needs today: the VPC module, the
   state and OIDC bootstrap and the keyless deploy role, with every push to its `dev` branch deployed through them.
   One server takes the place of the ECS service and multi-AZ layout until its scale-up conditions are met
-- **03** — `kustomize build`, strict kubeconform validation, policy checks on both overlays, 15 policy tests, an Argo CD sync and self-heal with the published image on a throwaway kind cluster, a production sync, promotion and `git revert` rollback on a second one (all 579 requests sent meanwhile were answered), and `cosign verify` of the image 01 published
+- **03** — `kustomize build`, strict kubeconform validation, policy checks on both overlays, 16 policy tests, an Argo CD sync and self-heal with the published image on a throwaway kind cluster, a production sync, promotion and `git revert` rollback on a second one (all 579 requests sent meanwhile were answered), and `cosign verify` of the image 01 published
 - **04** — generated-file drift check, promtool config and rule checks, 8 alert-rule scenarios, amtool, and a live Compose stack where injected errors fire `AvailabilityFastBurn` (after 160 s on 2026-12-20) and the alert reaches the pager route in the webhook sink; a failed request is then followed from its log line in Loki to its trace in Tempo
 
 ## Not proven

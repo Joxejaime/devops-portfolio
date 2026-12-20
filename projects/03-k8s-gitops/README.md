@@ -36,7 +36,7 @@ scripts/policy_check.py  executable guardrails; scripts/test_policy_check.py pro
 - **GitOps controls:** AppProject limits repos, namespaces and cluster-scoped kinds; dev auto-syncs and
   self-heals; prod requires an explicit sync after a reviewed merge; HPA-owned replicas are ignored in diffs.
 - **Policy as code with tests:** `policy_check.py` enforces the rules above on the *rendered* manifests,
-  and 15 tests prove it fails on root users, writable filesystems, `:latest`, missing limits/probes/HPA/PDB,
+  and 16 tests prove it fails on root users, writable filesystems, `:latest`, missing limits/probes/HPA/PDB,
   weak Pod Security labels, host networking and a missing default-deny.
 
 ## Use it
@@ -55,7 +55,7 @@ Image names and repository URLs already point at `Joxejaime/devops-portfolio`; c
 |---|---|
 | `kustomize build` for dev and prod (9 resources each) | Run: pass |
 | Policy checks on both rendered overlays | Run: pass |
-| 15 policy tests, including rejection cases | Run: pass |
+| 16 policy tests, including rejection cases | Run: pass |
 | GitHub Actions on the pull request: `kustomize build`, strict kubeconform schema validation (core resources and Argo CD CRDs), policy checks for dev and prod, policy-checker tests | **Run on GitHub: pass.** |
 | Automated image-tag promotion PR (`promote` job) | **Run on GitHub: pass** on 2026-12-20 ([run](https://github.com/Joxejaime/devops-portfolio/actions/runs/50590542595), manual dispatch for `dev`): it verified the signature, pinned the digest, checked the promoted manifests and opened [#141](https://github.com/Joxejaime/devops-portfolio/pull/141) by itself. It was merged the same day. Checks do not start on their own for a pull request opened with the workflow's token, so it had to be closed and reopened first. **The first run, on 2026-11-30, failed** ([run](https://github.com/Joxejaime/devops-portfolio/actions/runs/46509434165), manual dispatch for `dev`). It verified the published image's signature, resolved its digest (`sha256:b23962e2…`) and committed the overlay change to a branch. The run ended red at its last step: opening the pull request needs the repository setting "Allow GitHub Actions to create and approve pull requests", which was off, so I opened [#106](https://github.com/Joxejaime/devops-portfolio/pull/106) by hand. Its CI caught a real bug on the way: with the digest in the overlay the pod never became Ready, because `kind load` stores an image without its registry digest name; the job now pulls the digest on the node itself. #106 merged green. |
 | Argo CD sync on a throwaway kind cluster (CI job "Argo CD sync on a kind cluster") | **Run on GitHub: pass.** CI installs Argo CD v2.14.2 on Kubernetes 1.31, registers the `release-tracker` project and the dev application at the commit under test, waits for `Synced`, checks that all 9 resources exist, then deletes the default-deny NetworkPolicy and requires Argo CD to recreate it (self-heal). The result is written to the job summary. |
@@ -79,12 +79,14 @@ does what a person would do. Measured on 2026-12-20:
 
 **What this does not prove:** the cluster lives for a few minutes on one machine, its three zones are labels, and the requests
 come one after another from a single client. Both images were pulled onto the nodes beforehand, so the times leave
-out the download. Writing the drill also showed a gap in the manifests: the Ingress forwards every path, `/metrics` included.
+out the download. Writing the drill also showed a gap in the manifests: the Ingress
+forwarded every path, `/metrics` included. It now lists only `/api` and `/healthz`, the policy check rejects an Ingress that exposes
+`/metrics`, and the drill requires a 404 for it from outside.
 
 ## What the cluster run caught
 The first CI run never left `Unknown`: Argo CD compared the Deployment and failed with `.status.terminatingReplicas: field not declared in schema`. The runner's default kind node reports status fields that Argo CD 2.14's bundled schema does not know. The sync itself had worked ("successfully synced (all tasks run)"), but the comparison could not finish. The fix was pinning the cluster to Kubernetes 1.31, the version the manifests are already validated against, and the comment in the workflow says why.
 
 ## Next improvements
-Keep `/metrics` off the public Ingress; Sealed Secrets or External Secrets for config; Argo CD ApplicationSet to generate environments; Argo
+Sealed Secrets or External Secrets for config; Argo CD ApplicationSet to generate environments; Argo
 Rollouts for canary/blue-green; Kyverno or Gatekeeper to enforce the same policy in-cluster; ServiceMonitor
 for the Prometheus Operator (the pod annotations assume annotation-based discovery).

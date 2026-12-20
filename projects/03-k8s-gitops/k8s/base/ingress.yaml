@@ -16,8 +16,16 @@ spec:
     - host: release-tracker.example.com # patched per environment
       http:
         paths:
-          - path: /
+          # Only what clients need. /metrics stays inside the cluster, where Prometheus scrapes the pods directly.
+          - path: /api
             pathType: Prefix
+            backend:
+              service:
+                name: release-tracker
+                port:
+                  name: http
+          - path: /healthz
+            pathType: Exact
             backend:
               service:
                 name: release-tracker

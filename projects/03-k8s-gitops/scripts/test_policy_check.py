@@ -110,6 +110,15 @@ class TestPolicyCheck(unittest.TestCase):
 
         self.assertTrue(any("spec.tls" in e for e in self.mutate(fn)))
 
+    def test_rejects_ingress_that_exposes_metrics(self):
+        for path in ("/", "/metrics"):
+
+            def fn(docs, path=path):
+                next(d for d in docs if d["kind"] == "Ingress")["spec"]["rules"][0]["http"]["paths"][0]["path"] = path
+
+            with self.subTest(path=path):
+                self.assertTrue(any("exposes /metrics" in e for e in self.mutate(fn)))
+
     def test_rejects_host_network(self):
         errs = self.mutate(lambda d: deployment(d)["spec"]["template"]["spec"].update(hostNetwork=True))
         self.assertTrue(any("host namespaces" in e for e in errs))
