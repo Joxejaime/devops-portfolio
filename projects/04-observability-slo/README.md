@@ -81,3 +81,6 @@ that runs for minutes does not need.
 
 **What the logs and traces do not prove:** the traffic is a load generator, there is one service behind it, and the exporter
 in `release-tracker` is about 130 lines written for this service, not the OpenTelemetry SDK.
+
+**For FutIn:** [a plan](docs/futin-logs-and-traces.md) to bring the logs and traces there with X-Ray and CloudWatch Logs
+instead of Loki and Tempo. It has not been run.
