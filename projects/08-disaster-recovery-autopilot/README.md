@@ -11,7 +11,13 @@ explicit `TODO (human)` sections, because an automated postmortem that guesses a
 
 ![System architecture](docs/schematics/01-architecture.svg)
 
-<sub>Source: [`01-architecture.mmd`](docs/schematics/01-architecture.mmd) · [all schematics](docs/schematics/README.md) (architecture, incident lifecycle)</sub>
+<sub>Source: [`01-architecture.mmd`](docs/schematics/01-architecture.mmd) · [all schematics](docs/schematics/README.md)</sub>
+
+![FutIn's launch-day alarms replayed and compared with the hand-written postmortem](docs/schematics/03-real-alarm-replay.svg)
+
+<sub>Source: [`03-real-alarm-replay.mmd`](docs/schematics/03-real-alarm-replay.mmd) · [all schematics](docs/schematics/README.md)</sub>
+
+Also drawn: [incident lifecycle](docs/schematics/02-incident-lifecycle.svg) and [delivery pipeline](docs/schematics/04-delivery-pipeline.svg).
 
 ## How it fits with the other projects
 

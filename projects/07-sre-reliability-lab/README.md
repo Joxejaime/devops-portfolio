@@ -18,7 +18,16 @@ flowchart LR
     C -->|client + server-side SLI,<br/>control route| G[game-days/ report]
 ```
 
-> **Schematics:** [all diagrams for this project](docs/schematics/README.md) (architecture, SLO to alerts, alert routing, chaos experiment lifecycle, delivery pipeline).
+![One SLO file drives the alerts; a chaos runner breaks the demo service](docs/schematics/01-architecture.svg)
+
+<sub>Source: [`01-architecture.mmd`](docs/schematics/01-architecture.mmd) · [all schematics](docs/schematics/README.md)</sub>
+
+![One week of FutIn's real requests put through the same error-budget method](docs/schematics/06-real-traffic-report.svg)
+
+<sub>Source: [`06-real-traffic-report.mmd`](docs/schematics/06-real-traffic-report.mmd) · [all schematics](docs/schematics/README.md)</sub>
+
+Also drawn: [SLO to alerts](docs/schematics/02-slo-to-alerts.svg), [alert routing](docs/schematics/03-alert-routing.svg),
+[chaos experiment](docs/schematics/04-chaos-experiment.svg) and [delivery pipeline](docs/schematics/05-delivery-pipeline.svg).
 
 ## What it demonstrates
 

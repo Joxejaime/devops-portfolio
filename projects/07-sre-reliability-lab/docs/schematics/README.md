@@ -1,4 +1,4 @@
-# Schematics: sre-reliability-lab
+# Schematics: 07-sre-reliability-lab
 
 Diagrams are Mermaid, so GitHub renders them inline below. Each also has a rendered `.svg` next to its
 `.mmd` source. The current `.svg` files were redrawn by hand and are the ones to keep; `python3 scripts/build_schematics.py --overwrite-svgs` would replace them with the Mermaid look.
@@ -177,28 +177,26 @@ flowchart TB
 
 ## Delivery pipeline (GitHub Actions)
 
-.github/workflows/07-sre-reliability-lab.yml at the repository root. The verify job runs the same checks as make lint, check and test. The promtool job runs Prometheus' own checker on the generated rules, which is the authoritative syntax check that could not be run in the build environment.
+.github/workflows/07-sre-reliability-lab.yml at the repository root. The verify job fails when the generated alert rules or the real-traffic SLO report no longer match their sources, then runs the tests and live chaos experiments. The promtool job runs Prometheus' own checker on the generated rules.
 
 ```mermaid
 %% title: Delivery pipeline (GitHub Actions)
-%% headline: Stale alert rules fail the build
-%% takeaway: CI regenerates the rules from the SLO file and runs Prometheus' own checker.
+%% headline: Stale rules or stale numbers fail the build
+%% takeaway: CI regenerates the alert rules and the real-traffic report, and runs Prometheus' own checker.
 %% legend: entry=Trigger,app=Verify job,guard=Prometheus job,ok=Checks complete
-%% caption: .github/workflows/07-sre-reliability-lab.yml at the repository root. The verify job runs the same checks as make lint, check and test. The promtool job runs Prometheus' own checker on the generated rules, which is the authoritative syntax check that could not be run in the build environment.
+%% caption: .github/workflows/07-sre-reliability-lab.yml at the repository root. The verify job fails when the generated alert rules or the real-traffic SLO report no longer match their sources, then runs the tests and live chaos experiments. The promtool job runs Prometheus' own checker on the generated rules.
 flowchart TB
     trigger(["Push or pull request<br/>touching this project"])
-    verify["Job: verify<br/>ruff lint and format<br/>SLO definitions valid<br/>generated rules not stale<br/>config checks, compose file<br/>tests incl. live chaos experiments"]
+    verify["Job: verify<br/>ruff lint and format<br/>SLO definitions valid<br/>generated rules not stale<br/>real-traffic report matches its data<br/>tests incl. live chaos experiments"]
     prom["Job: prometheus-rules<br/>promtool check rules<br/>promtool check config, advisory"]
     ok(["Checks complete"])
-    trigger --> verify
-    trigger --> prom
-    verify --> ok
-    prom --> ok
+    trigger --> verify --> ok
+    trigger --> prom --> ok
 
-    classDef entry fill:#E0E7FF,stroke:#4F46E5,stroke-width:2.5px,color:#1E1B4B
-    classDef app fill:#DBEAFE,stroke:#2563EB,stroke-width:2.5px,color:#0B2A5B
-    classDef guard fill:#CCFBF1,stroke:#0D9488,stroke-width:2.5px,color:#04443F
-    classDef ok fill:#DCFCE7,stroke:#16A34A,stroke-width:2.5px,color:#0B3D1E
+    classDef entry fill:#EEF2FF,stroke:#6366F1,stroke-width:2.5px,color:#1E1B4B
+    classDef app fill:#E6F0FF,stroke:#2563EB,stroke-width:2.5px,color:#0B2A5B
+    classDef guard fill:#E3F8F3,stroke:#0D9488,stroke-width:2.5px,color:#053F3A
+    classDef ok fill:#E2F8E8,stroke:#16A34A,stroke-width:2.5px,color:#06361A
     class trigger entry
     class verify app
     class prom guard
@@ -206,3 +204,36 @@ flowchart TB
 ```
 
 [SVG](05-delivery-pipeline.svg) · [source](05-delivery-pipeline.mmd)
+
+## Real-traffic SLO report
+
+scripts/real_traffic_report.py applies this lab's burn-rate windows to one week of FutIn's real requests (2026-12-07 to 2026-12-13), read from CloudWatch through a read-only role. CI regenerates the report and fails if it differs. No burn-rate alarm has fired on real traffic.
+
+```mermaid
+%% title: Real-traffic SLO report
+%% headline: The same maths, on real traffic
+%% takeaway: One week of FutIn's requests, put through this lab's error-budget method.
+%% legend: cloud=AWS,obs=Metrics,data=Data,guard=Script,ok=Report,app=CI check,neutral=Findings
+%% caption: scripts/real_traffic_report.py applies this lab's burn-rate windows to one week of FutIn's real requests (2026-12-07 to 2026-12-13), read from CloudWatch through a read-only role. CI regenerates the report and fails if it differs. No burn-rate alarm has fired on real traffic.
+flowchart LR
+    futin["FutIn on AWS<br/>dev and production"] --> cw["CloudWatch<br/>one-minute data"] --> data[("Committed data file<br/>five-minute counts")]
+    data --> script["real_traffic_report.py"] --> report["SLO report"] --> found["4,584 requests, 0 server errors<br/>97.5% under 250 ms"]
+    ci["CI check"] -. regenerates .-> report
+
+    classDef cloud fill:#FFEEDC,stroke:#EA580C,stroke-width:2.5px,color:#431407
+    classDef obs fill:#F0EAFF,stroke:#7C3AED,stroke-width:2.5px,color:#2E1065
+    classDef data fill:#FFF4D6,stroke:#D97706,stroke-width:2.5px,color:#4D2B00
+    classDef guard fill:#E3F8F3,stroke:#0D9488,stroke-width:2.5px,color:#053F3A
+    classDef ok fill:#E2F8E8,stroke:#16A34A,stroke-width:2.5px,color:#06361A
+    classDef app fill:#E6F0FF,stroke:#2563EB,stroke-width:2.5px,color:#0B2A5B
+    classDef neutral fill:#F1F5F9,stroke:#64748B,stroke-width:2.5px,color:#0F172A
+    class futin cloud
+    class cw obs
+    class data data
+    class script guard
+    class report ok
+    class ci app
+    class found neutral
+```
+
+[SVG](06-real-traffic-report.svg) · [source](06-real-traffic-report.mmd)

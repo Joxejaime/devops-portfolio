@@ -1,4 +1,4 @@
-# Schematics: self-service-platform
+# Schematics: 06-self-service-platform
 
 Diagrams are Mermaid, so GitHub renders them inline below. Each also has a rendered `.svg` next to its
 `.mmd` source. The current `.svg` files were redrawn by hand and are the ones to keep; `python3 scripts/build_schematics.py --overwrite-svgs` would replace them with the Mermaid look.
@@ -199,3 +199,37 @@ flowchart TB
 ```
 
 [SVG](05-service-catalog.svg) · [source](05-service-catalog.mmd)
+
+## Delivery pipeline (GitHub Actions)
+
+.github/workflows/06-self-service-platform.yml at the repository root. The golden-path job scaffolds one service per tier, validates each with --strict, runs the generated tests, and expects the non-compliant example to fail. The generated containers are not built and the Terraform is not applied.
+
+```mermaid
+%% title: Delivery pipeline (GitHub Actions)
+%% headline: CI uses the platform the way a developer would
+%% takeaway: It creates a service for every tier, checks it, and proves a bad one is refused.
+%% legend: entry=Trigger,app=Test job,data=Golden-path job,guard=Terraform job,ok=Checks complete
+%% caption: .github/workflows/06-self-service-platform.yml at the repository root. The golden-path job scaffolds one service per tier, validates each with --strict, runs the generated tests, and expects the non-compliant example to fail. The generated containers are not built and the Terraform is not applied.
+flowchart TB
+    trigger(["Push or pull request<br/>touching this project"])
+    test["Job: test<br/>lint and 32 tests"]
+    golden["Job: golden-path-e2e<br/>scaffold, validate and test each tier<br/>the bad example must fail"]
+    tf["Job: terraform<br/>fmt, validate module and environments"]
+    ok(["Checks complete"])
+    trigger --> test --> ok
+    trigger --> golden --> ok
+    trigger --> tf --> ok
+
+    classDef entry fill:#EEF2FF,stroke:#6366F1,stroke-width:2.5px,color:#1E1B4B
+    classDef app fill:#E6F0FF,stroke:#2563EB,stroke-width:2.5px,color:#0B2A5B
+    classDef data fill:#FFF4D6,stroke:#D97706,stroke-width:2.5px,color:#4D2B00
+    classDef guard fill:#E3F8F3,stroke:#0D9488,stroke-width:2.5px,color:#053F3A
+    classDef ok fill:#E2F8E8,stroke:#16A34A,stroke-width:2.5px,color:#06361A
+    class trigger entry
+    class test app
+    class golden data
+    class tf guard
+    class ok ok
+```
+
+[SVG](06-delivery-pipeline.svg) · [source](06-delivery-pipeline.mmd)

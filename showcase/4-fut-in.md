@@ -17,7 +17,7 @@ not a public release). `dev` is the test environment, and `main` is production a
 closed-test build points at it); CI runs on both. The Android app is in Google Play's closed test with 12 testers (since 2026-12-11); the iPhone app waits on an Apple developer account. The source is in a private repository because the app is headed to the App Store and Google Play; the
 architecture and the decisions are public here, and the source is available on request for hiring processes.
 
-![FutIn architecture: clients reach Caddy, the API and PostgreSQL on one EC2 host per environment (dev and production); GitHub Actions pushes to ECR through OIDC and deploys over SSM; nightly backups go to S3](schematics/4-pickup-football.svg)
+![FutIn architecture: clients reach Caddy, the API and PostgreSQL on one EC2 host per environment (dev and production); GitHub Actions pushes to ECR through OIDC and deploys over SSM; nightly backups go to S3; CloudWatch watches both and emails alarms](schematics/4-pickup-football.svg)
 
 <sub>Diagram source: [`4-pickup-football.mmd`](schematics/4-pickup-football.mmd)</sub>
 

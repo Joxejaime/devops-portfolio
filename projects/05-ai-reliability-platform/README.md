@@ -16,7 +16,16 @@ flowchart LR
     G --> M[(/metrics)] --> PR[Prometheus<br/>SLO rules + alerts] --> GR[Grafana]
 ```
 
-> **Schematics:** [all diagrams for this project](docs/schematics/README.md) (architecture, request decision flow, circuit breaker, AWS deployment, delivery pipeline).
+![An AI gateway that keeps answering when a provider fails](docs/schematics/01-architecture.svg)
+
+<sub>Source: [`01-architecture.mmd`](docs/schematics/01-architecture.mmd) · [all schematics](docs/schematics/README.md)</sub>
+
+![The six paths a request can take](docs/schematics/02-request-flow.svg)
+
+<sub>Source: [`02-request-flow.mmd`](docs/schematics/02-request-flow.mmd) · [all schematics](docs/schematics/README.md)</sub>
+
+Also drawn: [circuit breaker](docs/schematics/03-circuit-breaker.svg), [AWS deployment](docs/schematics/04-aws-deployment.svg) (not applied) and
+[delivery pipeline](docs/schematics/05-delivery-pipeline.svg).
 
 ## What it demonstrates
 

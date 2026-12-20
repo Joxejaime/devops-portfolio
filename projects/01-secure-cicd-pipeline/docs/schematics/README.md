@@ -5,14 +5,14 @@ Diagrams are Mermaid, so GitHub renders them inline below. Each also has a rende
 
 ## CI/CD pipeline stages
 
-.github/workflows/01-secure-cicd.yml. Three checks run in parallel; build-scan builds the image without pushing, smoke-tests it, fails on fixable HIGH or CRITICAL vulnerabilities and keeps an SBOM; the publish job runs only on main, pushes by digest, signs keylessly with cosign and attaches a provenance attestation.
+.github/workflows/01-secure-cicd.yml. Three checks run in parallel; build-scan builds the image without pushing, smoke-tests it with a read-only root and no capabilities, fails on fixable HIGH or CRITICAL vulnerabilities and keeps an SBOM; the publish job runs only on main, pushes by digest, signs keylessly with cosign and attaches a provenance attestation.
 
 ```mermaid
 %% title: CI/CD pipeline stages
 %% headline: A merge cannot publish unless every gate is green
 %% takeaway: Lint, test, scan and secret-scan run first; only main publishes, signs and attests.
 %% legend: entry=Trigger,guard=Check or protection,app=Build and test,data=Evidence,cloud=Registry
-%% caption: .github/workflows/01-secure-cicd.yml. Three checks run in parallel; build-scan builds the image without pushing, smoke-tests it, fails on fixable HIGH or CRITICAL vulnerabilities and keeps an SBOM; the publish job runs only on main, pushes by digest, signs keylessly with cosign and attaches a provenance attestation.
+%% caption: .github/workflows/01-secure-cicd.yml. Three checks run in parallel; build-scan builds the image without pushing, smoke-tests it with a read-only root and no capabilities, fails on fixable HIGH or CRITICAL vulnerabilities and keeps an SBOM; the publish job runs only on main, pushes by digest, signs keylessly with cosign and attaches a provenance attestation.
 flowchart TB
   trig(["Trigger: pull request, push to main, manual run"])
 
@@ -26,7 +26,7 @@ flowchart TB
   subgraph BS["2. build-scan, needs quality and dockerfile-lint"]
     direction TB
     b["Build image, not pushed<br/>APP_VERSION = commit SHA"]
-    sm["Smoke test container<br/>/healthz, then app_info<br/>in /metrics"]
+    sm["Smoke test container<br/>read-only root, no capabilities<br/>/healthz and /metrics"]
     tv["Trivy scan<br/>fail on fixable<br/>HIGH or CRITICAL"]
     up["Upload SARIF<br/>to Security tab"]
     sb["SBOM, SPDX JSON<br/>kept as artifact"]

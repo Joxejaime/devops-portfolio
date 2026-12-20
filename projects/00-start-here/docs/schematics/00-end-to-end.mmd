@@ -21,7 +21,7 @@ flowchart TB
   end
 
   subgraph P3["03 Kubernetes GitOps"]
-    pr["Promotion pull request<br/>bumps the image tag"]
+    pr["Promotion pull request<br/>verifies the signature<br/>pins the digest"]
     argo["Argo CD<br/>dev auto sync, prod manual"]
     k8s["Hardened pods<br/>NetworkPolicy, HPA, PDB"]
     pr --> argo --> k8s

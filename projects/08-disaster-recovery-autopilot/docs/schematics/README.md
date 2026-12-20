@@ -5,14 +5,14 @@ Diagrams are Mermaid, so GitHub renders them inline below. Each also has a rende
 
 ## System architecture
 
-Project 04's Prometheus and Alertmanager detect the failure and route alerts labelled autoremediate to drpilot while still paging people. The responder opens an incident and runs the most specific playbook: restore the newest snapshot that proves itself (checksum, scratch restore and data checks, in that order), or re-apply project 02's Terraform for dev, or roll back project 03's Deployment. Recovery only counts after consecutive healthy probes and passing data checks. A scheduled restore test feeds metrics back to Prometheus, so a backup that stops restoring raises an alert before it is needed. When every alert has resolved the postmortem draft is written, optionally as a GitHub issue.
+Project 04's Prometheus and Alertmanager detect the failure and route alerts labelled autoremediate to drpilot while still paging people. The responder opens an incident and runs the most specific playbook: restore the newest snapshot that proves itself (checksum, scratch restore and data checks, in that order), or re-apply project 02's Terraform for dev, or roll back project 03's Deployment. Recovery only counts after consecutive healthy probes and passing data checks. A scheduled restore test feeds metrics back to Prometheus, so a backup that stops restoring raises an alert before it is needed and triggers a fresh, validated snapshot. When every alert has resolved the postmortem draft is written, optionally as a GitHub issue.
 
 ```mermaid
 %% title: System architecture
 %% headline: Detect with 04, recover with 02 and 03, write it down
 %% takeaway: drpilot adds recovery and postmortems on top of the monitoring and deployment tooling already in the repo.
 %% legend: app=Service and data,obs=Project 04 detection,guard=drpilot responder,alert=Recovery actions,data=Backups,ok=Postmortem
-%% caption: Project 04's Prometheus and Alertmanager detect the failure and route alerts labelled autoremediate to drpilot while still paging people. The responder opens an incident and runs the most specific playbook: restore the newest snapshot that proves itself (checksum, scratch restore and data checks, in that order), or re-apply project 02's Terraform for dev, or roll back project 03's Deployment. Recovery only counts after consecutive healthy probes and passing data checks. A scheduled restore test feeds metrics back to Prometheus, so a backup that stops restoring raises an alert before it is needed. When every alert has resolved the postmortem draft is written, optionally as a GitHub issue.
+%% caption: Project 04's Prometheus and Alertmanager detect the failure and route alerts labelled autoremediate to drpilot while still paging people. The responder opens an incident and runs the most specific playbook: restore the newest snapshot that proves itself (checksum, scratch restore and data checks, in that order), or re-apply project 02's Terraform for dev, or roll back project 03's Deployment. Recovery only counts after consecutive healthy probes and passing data checks. A scheduled restore test feeds metrics back to Prometheus, so a backup that stops restoring raises an alert before it is needed and triggers a fresh, validated snapshot. When every alert has resolved the postmortem draft is written, optionally as a GitHub issue.
 flowchart LR
     subgraph svc["Service and data"]
         orders["orders service<br/>/healthz /metrics"]
@@ -103,3 +103,72 @@ flowchart TB
 ```
 
 [SVG](02-incident-lifecycle.svg) · [source](02-incident-lifecycle.mmd)
+
+## Replay of real alarms
+
+postmortems/evaluations/futin-2026-12-10.md. FutIn's three launch-day alarms, with their real times from CloudWatch, were replayed through an unchanged drpilot and its unedited drafts compared with the hand-written postmortem. The Alertmanager payload format was written around those times, and no users were affected that day.
+
+```mermaid
+%% title: Replay of real alarms
+%% headline: Tested against a real postmortem
+%% takeaway: FutIn's launch-day alarms, replayed and compared with what a person wrote.
+%% legend: alert=Alarms and gaps,data=Payloads,guard=drpilot,ok=Drafts and hits,entry=Written by a person,app=Comparison
+%% caption: postmortems/evaluations/futin-2026-12-10.md. FutIn's three launch-day alarms, with their real times from CloudWatch, were replayed through an unchanged drpilot and its unedited drafts compared with the hand-written postmortem. The Alertmanager payload format was written around those times, and no users were affected that day.
+flowchart LR
+    alarms["3 real alarms<br/>2026-12-10"] --> payloads[("6 payloads")] --> replay["drpilot replay"] --> drafts["3 drafts, unedited"] --> cmp["Comparison"]
+    human["Hand-written postmortem<br/>one incident"] --> cmp
+    cmp --> right["Right: times and durations"]
+    cmp --> missed["Missed: cause, grouping,<br/>time to detect"]
+
+    classDef alert fill:#FFE8EC,stroke:#E11D48,stroke-width:2.5px,color:#6B0A20
+    classDef data fill:#FFF4D6,stroke:#D97706,stroke-width:2.5px,color:#4D2B00
+    classDef guard fill:#E3F8F3,stroke:#0D9488,stroke-width:2.5px,color:#053F3A
+    classDef ok fill:#E2F8E8,stroke:#16A34A,stroke-width:2.5px,color:#06361A
+    classDef entry fill:#EEF2FF,stroke:#6366F1,stroke-width:2.5px,color:#1E1B4B
+    classDef app fill:#E6F0FF,stroke:#2563EB,stroke-width:2.5px,color:#0B2A5B
+    class alarms,missed alert
+    class payloads data
+    class replay guard
+    class drafts,right ok
+    class human entry
+    class cmp app
+```
+
+[SVG](03-real-alarm-replay.svg) · [source](03-real-alarm-replay.mmd)
+
+## Delivery pipeline (GitHub Actions)
+
+.github/workflows/08-disaster-recovery-autopilot.yml at the repository root. The verify job runs the tests and all three recovery drills against a real PostgreSQL server, replays a sample incident and the FutIn alarms, and keeps the postmortem drafts as an artifact. The Terraform module is validated, not applied.
+
+```mermaid
+%% title: Delivery pipeline (GitHub Actions)
+%% headline: Every change has to recover a real database
+%% takeaway: CI runs three recovery drills against PostgreSQL and keeps the drafts it wrote.
+%% legend: entry=Trigger,app=Verify job,cloud=Terraform job,guard=Prometheus job,data=Artifact,ok=Checks complete
+%% caption: .github/workflows/08-disaster-recovery-autopilot.yml at the repository root. The verify job runs the tests and all three recovery drills against a real PostgreSQL server, replays a sample incident and the FutIn alarms, and keeps the postmortem drafts as an artifact. The Terraform module is validated, not applied.
+flowchart TB
+    trigger(["Push or pull request<br/>touching this project"])
+    verify["Job: verify<br/>93 tests, three recovery drills,<br/>incident replays"]
+    tf["Job: terraform<br/>backup bucket module"]
+    prom["Job: prometheus-rules<br/>promtool check rules"]
+    drafts[("Postmortem drafts<br/>kept as an artifact")]
+    ok(["Checks complete"])
+    trigger --> verify --> drafts --> ok
+    trigger --> tf --> ok
+    trigger --> prom --> ok
+
+    classDef entry fill:#EEF2FF,stroke:#6366F1,stroke-width:2.5px,color:#1E1B4B
+    classDef app fill:#E6F0FF,stroke:#2563EB,stroke-width:2.5px,color:#0B2A5B
+    classDef cloud fill:#FFEEDC,stroke:#EA580C,stroke-width:2.5px,color:#431407
+    classDef guard fill:#E3F8F3,stroke:#0D9488,stroke-width:2.5px,color:#053F3A
+    classDef data fill:#FFF4D6,stroke:#D97706,stroke-width:2.5px,color:#4D2B00
+    classDef ok fill:#E2F8E8,stroke:#16A34A,stroke-width:2.5px,color:#06361A
+    class trigger entry
+    class verify app
+    class tf cloud
+    class prom guard
+    class drafts data
+    class ok ok
+```
+
+[SVG](04-delivery-pipeline.svg) · [source](04-delivery-pipeline.mmd)

@@ -1,0 +1,28 @@
+%% title: Delivery pipeline (GitHub Actions)
+%% headline: Every change has to recover a real database
+%% takeaway: CI runs three recovery drills against PostgreSQL and keeps the drafts it wrote.
+%% legend: entry=Trigger,app=Verify job,cloud=Terraform job,guard=Prometheus job,data=Artifact,ok=Checks complete
+%% caption: .github/workflows/08-disaster-recovery-autopilot.yml at the repository root. The verify job runs the tests and all three recovery drills against a real PostgreSQL server, replays a sample incident and the FutIn alarms, and keeps the postmortem drafts as an artifact. The Terraform module is validated, not applied.
+flowchart TB
+    trigger(["Push or pull request<br/>touching this project"])
+    verify["Job: verify<br/>93 tests, three recovery drills,<br/>incident replays"]
+    tf["Job: terraform<br/>backup bucket module"]
+    prom["Job: prometheus-rules<br/>promtool check rules"]
+    drafts[("Postmortem drafts<br/>kept as an artifact")]
+    ok(["Checks complete"])
+    trigger --> verify --> drafts --> ok
+    trigger --> tf --> ok
+    trigger --> prom --> ok
+
+    classDef entry fill:#EEF2FF,stroke:#6366F1,stroke-width:2.5px,color:#1E1B4B
+    classDef app fill:#E6F0FF,stroke:#2563EB,stroke-width:2.5px,color:#0B2A5B
+    classDef cloud fill:#FFEEDC,stroke:#EA580C,stroke-width:2.5px,color:#431407
+    classDef guard fill:#E3F8F3,stroke:#0D9488,stroke-width:2.5px,color:#053F3A
+    classDef data fill:#FFF4D6,stroke:#D97706,stroke-width:2.5px,color:#4D2B00
+    classDef ok fill:#E2F8E8,stroke:#16A34A,stroke-width:2.5px,color:#06361A
+    class trigger entry
+    class verify app
+    class tf cloud
+    class prom guard
+    class drafts data
+    class ok ok

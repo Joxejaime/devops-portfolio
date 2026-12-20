@@ -102,7 +102,7 @@ same rules audit any existing repository by rule ID.
 
 ## 4 · Applied: FutIn (private product, deployed)
 
-[![FutIn architecture: clients reach Caddy, the API and PostgreSQL on one EC2 host per environment (dev and production); GitHub Actions pushes to ECR through OIDC and deploys over SSM; nightly backups go to S3](showcase/schematics/4-pickup-football.svg)](showcase/4-fut-in.md)
+[![FutIn architecture: clients reach Caddy, the API and PostgreSQL on one EC2 host per environment (dev and production); GitHub Actions pushes to ECR through OIDC and deploys over SSM; nightly backups go to S3; CloudWatch watches both and emails alarms](showcase/schematics/4-pickup-football.svg)](showcase/4-fut-in.md)
 
 The same practices on a real product I co-founded: **FutIn** (formerly Juega App), a free iOS and Android app that
 organizes pickup football matches. I own its infrastructure, delivery pipeline, monitoring, backups and drills, which is

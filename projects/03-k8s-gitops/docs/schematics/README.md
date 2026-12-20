@@ -5,13 +5,13 @@ Diagrams are Mermaid, so GitHub renders them inline below. Each also has a rende
 
 ## GitOps promotion
 
-.github/workflows/03-k8s-gitops.yml and argocd/. The promote job checks the tag format, bumps the overlay, re-renders and policy-checks the promoted manifests, then opens a pull request. Argo CD auto-syncs dev with prune and self-heal; prod has no automated sync and needs an explicit one.
+.github/workflows/03-k8s-gitops.yml and argocd/. The promote job checks the tag format, verifies the signature with cosign, pins the digest in the overlay, re-renders and policy-checks the promoted manifests, then opens a pull request. Argo CD auto-syncs dev with prune and self-heal; prod has no automated sync and needs an explicit one. CI has run the dev sync on a throwaway kind cluster; prod has not been synced.
 
 ```mermaid
 %% title: GitOps promotion
 %% headline: Promotion is a pull request; Git is the source of truth
 %% takeaway: Dev syncs automatically, prod waits for a human, and rollback is a revert.
-%% caption: .github/workflows/03-k8s-gitops.yml and argocd/. The promote job checks the tag format, bumps the overlay, re-renders and policy-checks the promoted manifests, then opens a pull request. Argo CD auto-syncs dev with prune and self-heal; prod has no automated sync and needs an explicit one.
+%% caption: .github/workflows/03-k8s-gitops.yml and argocd/. The promote job checks the tag format, verifies the signature with cosign, pins the digest in the overlay, re-renders and policy-checks the promoted manifests, then opens a pull request. Argo CD auto-syncs dev with prune and self-heal; prod has no automated sync and needs an explicit one. CI has run the dev sync on a throwaway kind cluster; prod has not been synced.
 sequenceDiagram
   autonumber
   actor Eng as Engineer
@@ -23,7 +23,7 @@ sequenceDiagram
 
   Eng->>GH: Run workflow: environment, image_tag = sha-40hex
   GH->>GH: validate and policy-tests jobs on current main
-  GH->>GH: Check tag format, kustomize edit set image
+  GH->>GH: Check tag format, cosign verify, pin the image digest
   GH->>GH: Re-render the bumped overlay: kubeconform, policy_check.py
   GH-->>Git: Open promotion pull request (only if all checks passed)
   Eng->>Git: Review checks, merge PR
