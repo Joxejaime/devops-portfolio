@@ -52,11 +52,26 @@ refresh_until() { # ask Argo CD to look at Git again and wait for a sync status
   return 1
 }
 
-person_syncs() { # what the README tells a person to run; prints the seconds it took
-  local started=$SECONDS
+settled_on() { # wait until 20 answers in a row come from version $1: old pods keep answering while they drain
+  local streak=0 deadline=$((SECONDS + 90))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    if [ "$(version 2>/dev/null)" = "$1" ]; then streak=$((streak + 1)); else streak=0; fi
+    [ "$streak" -eq 20 ] && return 0
+    sleep 0.1
+  done
+  echo "still not settled on $1, last answer: $(version)"
+  kubectl -n "$APP" get pods -o wide
+  return 1
+}
+
+person_syncs() { # what the README tells a person to run; sets $took, in seconds
+  local started=$SECONDS running
   argocd app sync "$APP" --core --timeout 300 >"$work/sync.log" 2>&1 || { cat "$work/sync.log"; return 1; }
   argocd app wait "$APP" --core --sync --health --timeout 300 >"$work/wait.log" 2>&1 || { cat "$work/wait.log"; return 1; }
   kubectl -n "$APP" rollout status deployment/release-tracker --timeout=120s >/dev/null
+  running=$(kubectl -n "$APP" get deployment release-tracker -o jsonpath='{.spec.template.spec.containers[0].image}')
+  [ "$running" = "$IMAGE@$1" ] || { echo "synced, but the Deployment runs $running"; return 1; }
+  [ -z "${2:-}" ] || settled_on "$2"
   took=$((SECONDS - started))
 }
 
@@ -89,7 +104,7 @@ echo "OutOfSync after 30 s and no namespace: production waits for a person"
 step "2. A person syncs release A"
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=$HOST" -addext "subjectAltName=DNS:$HOST" \
   -keyout "$work/tls.key" -out "$work/tls.crt" 2>/dev/null
-person_syncs
+person_syncs "$RELEASE_A"
 first_sync=$took
 kubectl -n "$APP" create secret tls release-tracker-tls --cert="$work/tls.crt" --key="$work/tls.key"
 zones=$(kubectl -n "$APP" get pods -l app.kubernetes.io/name=release-tracker -o jsonpath='{range .items[*]}{.spec.nodeName}{"\n"}{end}' | sort -u | wc -l)
@@ -120,18 +135,18 @@ refresh_until OutOfSync
 sleep 30
 [ "$(version)" = "$version_a" ] || { echo "prod changed before anyone synced"; exit 1; }
 echo "merged but not synced: still serving $version_a"
-person_syncs
+version_b=$(kubectl -n default run version-b --rm -i --quiet --restart=Never \
+  --image="$IMAGE@$RELEASE_B" --command -- python -c 'import os; print(os.environ["APP_VERSION"])' | tr -d '\r')
+[ -n "$version_b" ] && [ "$version_b" != "$version_a" ] || { echo "the two releases must differ (got '$version_b')"; exit 1; }
+person_syncs "$RELEASE_B" "$version_b"
 promote=$took
-version_b=$(version)
-[ -n "$version_b" ] && [ "$version_b" != "$version_a" ] || { echo "release B is not serving (got '$version_b')"; exit 1; }
 echo "now serving $version_b after ${promote}s"
 
 step "4. Roll back with git revert"
 git -C "$repo" revert --no-edit HEAD >/dev/null
 refresh_until OutOfSync
-person_syncs
+person_syncs "$RELEASE_A" "$version_a"
 rollback=$took
-[ "$(version)" = "$version_a" ] || { echo "rollback did not bring release A back"; exit 1; }
 echo "serving $version_a again after ${rollback}s"
 sleep 5
 kill "$prober"
