@@ -252,7 +252,7 @@ scripts. 05's and 06's Terraform is next, planned for FutIn once it reaches 5,00
 
 An Argo CD sync on a persistent cluster (a sync, self-heal and a running pod on a throwaway kind cluster run in CI). 03's
 manual `promote` job now runs end to end: on 2026-12-20 it verified the signature, pinned the digest and opened its own pull
-request, [#141](https://github.com/Joxejaime/devops-portfolio/pull/141), which still needs a person to merge it. Signing is proven (the `publish`
+request, [#141](https://github.com/Joxejaime/devops-portfolio/pull/141), merged the same day after its checks passed. Signing is proven (the `publish`
 job of 01 passes on `main`), and so is verification: 03's `verify-published-image` job runs `cosign verify` against the
 newest image 01 published on `main`.
 [`projects/00-start-here/docs/PORTFOLIO-GUIDE.md`](projects/00-start-here/docs/PORTFOLIO-GUIDE.md) is the plan
