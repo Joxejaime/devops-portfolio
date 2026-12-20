@@ -15,7 +15,7 @@ I'm a part-time freelance DevOps and cloud consultant since 2023 and co-founder 
 
 **Three projects covering the path from a commit to a deployed service, staying up under failure, and
 recovering with evidence.** Built as eight self-contained components, each with its own tests, docs, diagrams and
-CI pipeline. All eight run on GitHub Actions and the latest run of each passes; the three failures in their history
+CI pipeline. All eight run on GitHub Actions and the latest run of each passes; the five failures in their history
 are [listed below](#measured-ci-runs-on-main). A real product, [FutIn](#4--applied-futin-private-product-deployed),
 runs live on AWS using several of them.
 
@@ -25,15 +25,15 @@ runs live on AWS using several of them.
 
 | Evidence | What happened | Read more |
 |---|---|---|
-| **A real product, live on AWS** | FutIn, which I co-founded, runs on one EC2 host with Terraform and is deployed by GitHub Actions through keyless OIDC and SSM (no SSH). Production went live on 2026-12-10 at futin.app with the closed test's accounts copied from dev (every table's count checked) and now has 20 accounts and 9 matches. The Android app is in Google Play's closed test with 12 testers (since 2026-12-11). Seven days to 2026-12-13, dev and production together: 4,584 requests, 0 server errors, 97.5% under 250 ms (the target is 95%), about 3.5% average CPU, production 100% healthy on a Route 53 check since 2026-12-11, $17.30 of usage in 33 days (about $0.52 a day, about $0.98 with both servers), all covered by AWS credits | [FutIn](showcase/4-fut-in.md) |
+| **A real product, live on AWS** | FutIn, which I co-founded, runs on one EC2 host with Terraform and is deployed by GitHub Actions through keyless OIDC and SSM (no SSH). Production went live on 2026-12-10 at futin.app with the closed test's accounts copied from dev (every table's count checked) and had 20 accounts and 9 matches on 2026-12-14. The Android app is in Google Play's closed test with 12 testers (since 2026-12-11). Seven days to 2026-12-13, dev and production together: 4,584 requests, 0 server errors, 97.5% under 250 ms (the target is 95%), about 3.5% average CPU, production 100% healthy on a Route 53 check since 2026-12-11, $17.30 of usage in 33 days (about $0.52 a day, about $0.98 with both servers), all covered by AWS credits | [FutIn](showcase/4-fut-in.md) |
 | **A failure drilled on the real server** | On 2026-11-30 I stopped the API on purpose. The `app-down` alarm fired 8 min 6 s later and the site was back about 5 s after I started it, with no data lost. A read-only load test sent about 113,000 requests with 0 errors and a p99 of 25 ms | [Drill results](showcase/4-fut-in.md#the-drill-on-2026-11-30) |
 | **Alerts tested like code** | Burn-rate alerts are generated from one SLO file. CI injects 50% errors into a real Prometheus stack: the alert fires 180 s later and reaches the pager route. The same method runs on FutIn, where twelve burn-rate alarms (six on dev, six on production) are deployed and none has fired; real traffic is still too low | [04](projects/04-observability-slo) |
 | **Keyless AWS delivery** | OIDC instead of stored keys, one role per environment, a plan on every push and a manual apply inside a GitHub Environment. Applied to a real AWS account. The first apply and the first deploy each failed on something `validate` cannot see; both fixes are written up | [02](projects/02-aws-terraform-platform) |
-| **Backups that are checked** | Every nightly backup is restored into a scratch database and verified before it is uploaded: all 32 nights still kept on dev (2026-11-13 to 2026-12-14) and 4 of 4 on production since 2026-12-11, none missing. A restore drill from the S3 copy passed on the server | [08](projects/08-disaster-recovery-autopilot) |
+| **Backups that are checked** | Every nightly backup is restored into a scratch database and verified before it is uploaded: on 2026-12-20, all 26 nights still kept on dev (2026-11-19 to 2026-12-14, when it was paused) and 10 of 10 on production since 2026-12-11. A restore drill from the S3 copy passed on the server | [08](projects/08-disaster-recovery-autopilot) |
 | **Real numbers, judged** | FutIn's week of traffic put through 07's error-budget maths: 50% of the latency allowance used, and two gaps found (with so little traffic, production's fast burn alarm could judge only 5% of the time, and no alarm watches latency) | [SLO report](projects/07-sre-reliability-lab/reports/futin-slo-2026-12-07_13.md) |
 | **A tool tested against a real event** | Production's three launch-day alarms, replayed through 08 with their real times. The durations were right; "time to detect 0.0s" was wrong. Checking it also showed that my own postmortem had misread the CPU credit alarm, now corrected | [Evaluation](projects/08-disaster-recovery-autopilot/postmortems/evaluations/futin-2026-12-10.md) |
 | **Decisions written down** | Four decision records and a capacity and cost model, with what would change each choice | [Records](showcase/decisions/README.md), [model](showcase/capacity-and-cost.md) |
-| **Gates that stop things** | The Trivy gate failed its first real run on four fixable HIGH CVEs. The fix was removing the package installers, not suppressing the finding. 141 CI runs on `main`, 138 passed, and each of the 3 failures is explained | [01](projects/01-secure-cicd-pipeline) |
+| **Gates that stop things** | The Trivy gate failed its first real run on four fixable HIGH CVEs. The fix was removing the package installers, not suppressing the finding. 162 CI runs on `main`, 157 passed, and each of the 5 failures is listed | [01](projects/01-secure-cicd-pipeline) |
 
 **Not proven yet**, in the same plain terms: no real incident has happened; an Argo CD sync on a persistent cluster
 (it runs on a throwaway kind cluster in CI); production under real traffic (live at futin.app since 2026-12-10, the Play closed-test build points at it, and it served 1,941 requests in its first four days, which is small); request-level numbers at real scale (4,584 requests across both environments in the week to 2026-12-13); the app on iPhone and on more than one Android phone (it has been checked on one real Android phone); Google sign-in on a phone (it works on the web in production), Apple sign-in and a real
@@ -108,8 +108,8 @@ The same practices on a real product I co-founded: **FutIn** (formerly Juega App
 organizes pickup football matches. I own its infrastructure, delivery pipeline, monitoring, backups and drills, which is
 the work I want to do. It is **live on an AWS EC2 instance that I created and configured**, with Terraform
 adapted from component 02, and every push to `dev` is deployed to it by GitHub Actions. Test users are using it now
-(a closed test, not a public release). `dev` is the test and demo environment (since 2026-12-14 it is set to pause itself when idle and wake from a private link; applied, and it paused itself once on 2026-12-14; the wake-up is not yet timed); `main` is production, applied with Terraform on 2026-12-10
-and live at futin.app. It started with the closed test's accounts (copied from dev, counts checked) and has 20 accounts now; the Play closed-test build points at it. The Android app is in Google Play's closed test with 12 testers (since 2026-12-11); the iPhone app waits on an Apple developer account. The source is private; the
+(a closed test, not a public release). `dev` is the test and demo environment (since 2026-12-14 it is set to pause itself when idle and wake from a private link; applied, and it paused itself once on 2026-12-14; a deploy woke it in about 31 s; waking it from the link is not yet timed); `main` is production, applied with Terraform on 2026-12-10
+and live at futin.app. It started with the closed test's accounts (copied from dev, counts checked) and had 20 on 2026-12-14; the Play closed-test build points at it. The Android app is in Google Play's closed test with 12 testers (since 2026-12-11); the iPhone app waits on an Apple developer account. The source is private; the
 architecture, the decisions and the evidence are public.
 
 <!-- scorecard:summary -->
@@ -200,7 +200,7 @@ versions are adapted copies in a private repository, and its deployed environmen
 | [05](projects/05-ai-reliability-platform) AI reliability | Nothing yet: its ECS Fargate, ALB and autoscaling Terraform is planned for FutIn once it reaches 5,000 users | Everything today |
 | [06](projects/06-self-service-platform) Developer platform | Nothing yet: its per-service environment module is planned for FutIn once it reaches 5,000 users | Everything today |
 | [07](projects/07-sre-reliability-lab) SRE lab | The game-day method (hypothesis, injection, observation, verdict, follow-ups). Two game days ran on a development PC (crashes, memory runaway, spoofed addresses, load, then damaged backups and broken live data), and a third drill ran on the AWS server on 2026-11-30 (stopping the API, plus a load test). One finding is live: a CloudWatch low-CPU-credits alarm on the instance | The chaos runner and simulator code |
-| [08](projects/08-disaster-recovery-autopilot) DR autopilot | The ideas, adjusted into shell scripts and **deployed on the instance** (a verified backup with a manifest every night at 03:15 UTC from 2026-11-12; 32 nights are still in S3 and all pass, and production has 4 since 2026-12-11): restore every backup into a scratch database, verify checksum and row counts, refuse suspect data, a restore drill before any real restore; CI proves the refusals on every push. A drill from the S3 copy has passed on the server, and an alarm fires if no verified backup reaches S3 for 26 hours. Also runbooks per alarm, RPO/RTO, a postmortem template | The `drpilot` service as written (its logic runs as the shell scripts instead); no real incident has happened, so no postmortem has been written from one |
+| [08](projects/08-disaster-recovery-autopilot) DR autopilot | The ideas, adjusted into shell scripts and **deployed on the instance** (a verified backup with a manifest every night at 03:15 UTC from 2026-11-12; on 2026-12-20 all 26 nights still in S3 pass, and so do production's 10 since 2026-12-11): restore every backup into a scratch database, verify checksum and row counts, refuse suspect data, a restore drill before any real restore; CI proves the refusals on every push. A drill from the S3 copy has passed on the server, and an alarm fires if no verified backup reaches S3 for 26 hours. Also runbooks per alarm, RPO/RTO, a postmortem template | The `drpilot` service as written (its logic runs as the shell scripts instead); no outage has affected users; the one postmortem covers production's launch day, and `drpilot` did not write it |
 
 Live status of all eight pipelines:
 
@@ -217,18 +217,21 @@ Live status of all eight pipelines:
 
 | Pipeline | Runs | Passed | Typical duration |
 |---|---|---|---|
-| 01 Secure CI/CD | 17 | 16 | 2m 07s |
-| 02 AWS platform (Terraform) | 24 | 23 | 37s |
-| 03 Kubernetes GitOps | 15 | 14 | 27s |
-| 04 Observability | 11 | 11 | 16s |
-| 05 AI reliability | 20 | 20 | 1m 18s |
-| 06 Developer platform | 17 | 17 | 21s |
-| 07 SRE lab | 14 | 14 | 44s |
-| 08 DR autopilot | 23 | 23 | 1m 13s |
+| 01 Secure CI/CD | 20 | 19 | 2m 09s |
+| 02 AWS platform (Terraform) | 26 | 25 | 37s |
+| 03 Kubernetes GitOps | 18 | 17 | 2m 37s |
+| 04 Observability | 13 | 13 | 16s |
+| 05 AI reliability | 23 | 22 | 1m 20s |
+| 06 Developer platform | 20 | 20 | 22s |
+| 07 SRE lab | 17 | 16 | 44s |
+| 08 DR autopilot | 25 | 25 | 1m 13s |
 
-Measured on 2026-12-14 from the GitHub Actions API: completed (passed or failed) runs on `main`, duration from run
+Measured on 2026-12-20 from the GitHub Actions API: completed (passed or failed) runs on `main`, duration from run
 start to last update, typical = median of the passing runs. Cancelled runs are not counted. Pipelines only run when
-their own folder changes. One hundred and forty-one runs, one hundred and thirty-eight passed. The three failures:
+their own folder changes. One hundred and sixty-two runs, one hundred and fifty-seven passed. The five failures:
+- 05 and 07, one each, on their very first run on 2026-10-26, under their earlier workflow names: 05 asked for a version of
+  the Trivy action that did not exist, and 07's checkout step could
+  not run inside the Prometheus container. Earlier versions of this page left these two out;
 - pipeline 01's first run on 2026-10-26, the Trivy gate catching fixable HIGH findings (described in project 1);
 - pipeline 02 on 2026-11-23, when its TFLint step could not download its plugin because GitHub rate-limited the
   anonymous request (that step now authenticates);
@@ -296,7 +299,7 @@ GitHub only runs workflows from the repository root, so each pipeline lives in
 | `main` | The only long-lived branch, and always releasable. Images are published and signed from `main` only. |
 | work branches | Short-lived, one per change. Tests, linting, security scans and integration checks run on every push and pull request, and Dependabot opens its update PRs against `main`. |
 
-Flow: work branch → pull request into `main` → checks pass → squash merge. There is no `staging` branch here.
+Flow: work branch → pull request into `main` → checks pass → merge. There is no `staging` branch here.
 A ruleset on `main` enforces it: a pull request and a passing check, with no force push or deletion. In this repository the Terraform apply stays a manual, reviewer-gated workflow run, because nothing
 here is meant to stay running. Automated deployment to AWS runs in
 [FutIn](#4--applied-futin-private-product-deployed), where every push to `dev` is built, scanned and deployed over OIDC
@@ -312,8 +315,8 @@ Run every offline check for all projects:
 
 Plain SVG files, so GitHub renders them inline with no extra tooling. Colour means role (client, service,
 protection, observability, alert, success, cloud), and each diagram carries a legend and a short "in plain words"
-explanation. The current SVGs were drawn separately from the Mermaid sources: the `.mmd` files beside them are the
-older outline of each diagram. `scripts/build_schematics.py` would replace the SVGs with the older Mermaid look, so it
+explanation. The current SVGs were drawn separately from the Mermaid sources: the `.mmd` files beside them are a
+simpler outline of each diagram. `scripts/build_schematics.py` would replace the SVGs with the older Mermaid look, so it
 refuses to run unless you pass `--overwrite-svgs`.
 
 ## License
