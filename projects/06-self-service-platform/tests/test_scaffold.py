@@ -1,3 +1,4 @@
+import re
 import subprocess
 import sys
 import tempfile
@@ -48,6 +49,15 @@ class ScaffoldTests(unittest.TestCase):
             ci = yaml.safe_load((out / ".github/workflows/ci.yml").read_text())
             self.assertIn("test", ci["jobs"])
             self.assertIn("${{ github.ref }}", ci["concurrency"]["group"])  # GH expressions survive templating
+
+    def test_generated_ci_pins_every_action_to_a_commit(self):
+        # The template once named a trivy-action version that did not exist, so every generated pipeline would have failed.
+        with tempfile.TemporaryDirectory() as tmp:
+            _, out = self.scaffold(tmp)
+            uses = re.findall(r"uses:\s*(\S+)", (out / ".github/workflows/ci.yml").read_text())
+            self.assertTrue(uses)
+            for ref in uses:
+                self.assertRegex(ref, r"^[\w./-]+@[0-9a-f]{40}$")
 
     def test_best_effort_has_no_pdb(self):
         with tempfile.TemporaryDirectory() as tmp:
