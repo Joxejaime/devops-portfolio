@@ -5,7 +5,7 @@ resources:
 - namespace.yaml
 - ../../base
 images:
-- digest: sha256:b23962e2fca9400a494567e403e2df78d00666e805143365421a0f5b882708ff
+- digest: sha256:d9afad8d6a275e41a15de619663c1ae617fffdde0a140130fd7bdcebfe4479cc
   name: ghcr.io/joxejaime/release-tracker
 patches:
 - patch: |-
