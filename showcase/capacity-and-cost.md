@@ -1,0 +1,84 @@
+# Capacity and cost model (FutIn)
+
+What the platform costs, what load it has been shown to carry, and what I would watch before moving it. Every input is a
+number already published on the [FutIn page](4-fut-in.md), read from AWS on 2026-12-14 for 2026-12-07 to 2026-12-13 unless
+stated. The derived figures are arithmetic on those inputs, shown so they can be checked. Decisions behind it:
+[records 0001 to 0004](decisions/README.md).
+
+## What it costs
+
+| Window | Cost | Per day |
+|---|---|---|
+| 2026-11-11 to 2026-12-13 (33 days, dev only until 2026-12-10) | $17.30 | about $0.52 |
+| 2026-12-07 to 2026-12-13 (7 days) | $5.04 | about $0.72 |
+| Last three days, dev and production both running | about $0.98 a day | about $29 a month |
+
+The 7-day $5.04, by line:
+
+| Line | $ | Share |
+|---|---|---|
+| EC2 compute | 2.58 | 51% |
+| VPC (public IPv4 addresses) | 1.22 | 24% |
+| EBS and other EC2 | 0.53 | 10% |
+| CloudWatch | 0.33 | 7% |
+| Route 53 | 0.30 | 6% |
+| Cost Explorer queries | 0.09 | 2% |
+
+(The lines sum to $5.05; the page rounds the total to $5.04.)
+
+**What this says.** Almost all of it is fixed: hosts, addresses and monitoring exist whether or not anyone uses the app.
+Per request it would be about $1.10 per thousand ($5.04 over 4,584 requests), but that number is an artifact of how little
+traffic there is, and it would fall as traffic grows until the host runs out of CPU. The cost that moves with usage is zero
+until then. All of the $17.30 was covered by AWS credits, so nothing has been paid against the $35 budget.
+
+Not measured: what dev pausing itself saves ([0003](decisions/0003-dev-pauses-itself-when-idle.md)), and what the
+switched-off next environment costs while it is on. Both need data I do not have yet.
+
+## What load it has carried
+
+| Measure | Value |
+|---|---|
+| Requests, 7 days (dev 2,643, production 1,941) | 4,584, about 655 a day |
+| Busiest day, both environments (2026-12-11) | 1,261 requests, about 0.015 a second on average |
+| Server errors | 0 |
+| Slower than 250 ms | 115 of 4,584, so 97.5% under 250 ms against a 95% target |
+| Host CPU, average / peak | dev 3.5% / 29.9%; production 3.4% / 48.0% |
+| Load test, 2026-11-30 (read-only, two public routes) | about 113,000 requests in 90 s, up to 1,365 a second, 0 errors, p99 25 ms at 12 clients, CPU about 75%, about 7 of 288 CPU credits used |
+
+**What this says, and what it does not.** On cheap reads, the host handled about 90,000 times the busiest day's average
+rate (1,365 against 0.015 a second). That is a statement about reads on an idle host with the load generator sharing its CPU,
+not a capacity figure for the product. Sign-in (slow password hashing), writes and database-heavy screens were not
+load-tested, and they are what a match sign-up window actually does. The real limit is somewhere between "reads are
+fine" and "a group opens sign-up at the same minute", and I have not measured it.
+
+## Where the ceiling probably is
+
+1. **CPU credits, not request volume.** A `t3.micro` runs at a baseline and spends credits above it. Production ran out of
+   credits on its launch day (the daily minimum was 0.0) and the `cpu-credits-low` alarm fired for 55 minutes. I did not
+   isolate whether boot, image pulls or the first deploys used them. This is the signal to watch first.
+2. **Sign-in and write bursts**, untested (above).
+3. **A single host.** One deploy shows about 7 s of 502; a stopped API is a full outage until restarted.
+
+## Proposed triggers for moving to ECS and RDS
+
+**These are proposals, not yet accepted decisions.** The page says the conditions are "written down in advance"; I could not
+find them in this repository, so these are my reading of the evidence for the owner to confirm or replace.
+
+| Signal | Proposed threshold | Why this one |
+|---|---|---|
+| Production CPU credit balance | Trends down over a week and does not recover to near full (288) overnight | The binding resource on this instance type; the alarm already exists |
+| Latency SLO (95% under 250 ms) | A week's good ratio falls below 95%, or a latency burn-rate alarm fires | Real users feel it first; the alarms are deployed but have never fired |
+| Deploy downtime | Users are active during deploy windows and the ~7 s of 502 gets reported | Moving off one host is the only fix |
+| Data loss tolerance | Losing up to a day of data (nightly backups) stops being acceptable | Point-in-time recovery needs RDS; more dumps would not give it |
+| Sign-in or write load test | Fails the target on the real server | Closes the biggest gap in the table above |
+
+Moving is rehearsed: switching the next environment on took about 12 minutes (mostly RDS), loading the newest verified backup
+into RDS took 71 s with all 19 tables matching, and switching it off took about 6 minutes. It has not run over HTTPS, with
+sign-in, under autoscaling or after a failed task, and production has no copy of it.
+
+## Refresh
+
+When AWS can be read again, regenerate the inputs from CloudWatch, Cost Explorer and S3 rather than editing numbers by hand;
+the planned scorecard script does this. Until then the date at the top is the age of every figure here.
+
+Back to the [portfolio README](../README.md).
