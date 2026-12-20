@@ -40,6 +40,7 @@ covered by unit tests that replay synthetic traffic. It covers metrics and alert
 - **Alert routing:** pages vs tickets, grouping, and inhibition so a page suppresses duplicate tickets.
 - **Runbooks linked from every alert**, a postmortem template, and a game-day guide to produce your own evidence.
 - **Dashboard as code** (`grafana/build_dashboard.py`) with a staleness check, provisioned automatically.
+- **The same on AWS:** a CloudWatch dashboard written in Terraform for the live product, see [`docs/cloudwatch-dashboard.md`](docs/cloudwatch-dashboard.md).
 
 ## Run it
 ```bash
