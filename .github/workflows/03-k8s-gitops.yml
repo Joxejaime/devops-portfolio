@@ -215,6 +215,60 @@ jobs:
             echo "The pod runs the real application image and the HPA reads CPU from metrics-server. This cluster has no ingress controller, so the Ingress object exists but receives no traffic."
           } >> "$GITHUB_STEP_SUMMARY"
 
+  prod-drill:
+    name: Production sync, promotion and rollback on kind
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read # the nodes pull the published images by digest
+    env:
+      ARGOCD_VERSION: v2.14.2
+      ARGOCD_CLI_SHA256: 3445727dfa8a91ca9df03030a632f7a3e67c5e30e697e8f0242fd3e7915a241a
+      INGRESS_NGINX_VERSION: controller-v1.12.1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Create a cluster with three zones
+        run: kind create cluster --name prod --image kindest/node:v1.31.4 --config "${K8S_DIR}/kind/prod-cluster.yaml" --wait 180s
+      - name: Pull both releases onto the nodes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          digests=$(sed -n 's/^RELEASE_A=//p' "${K8S_DIR}/scripts/prod_drill.sh"; sed -n 's/.*digest: *//p' "${K8S_DIR}/k8s/overlays/dev/kustomization.yaml")
+          for node in prod-worker prod-worker2 prod-worker3; do
+            for digest in $digests; do
+              docker exec "$node" ctr -n k8s.io images pull --user "$GITHUB_ACTOR:$GH_TOKEN" "ghcr.io/joxejaime/release-tracker@$digest" > /dev/null
+            done
+          done
+      - name: Install metrics-server, ingress-nginx and Argo CD
+        run: |
+          kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.7.2/components.yaml
+          kubectl -n kube-system patch deployment metrics-server --type=json \
+            -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+          kubectl apply -f "https://raw.githubusercontent.com/kubernetes/ingress-nginx/${INGRESS_NGINX_VERSION}/deploy/static/provider/kind/deploy.yaml"
+          kubectl create namespace argocd
+          kubectl apply --server-side --force-conflicts -n argocd \
+            -f "https://raw.githubusercontent.com/argoproj/argo-cd/${ARGOCD_VERSION}/manifests/install.yaml"
+          curl -fsSL -o argocd "https://github.com/argoproj/argo-cd/releases/download/${ARGOCD_VERSION}/argocd-linux-amd64"
+          echo "${ARGOCD_CLI_SHA256}  argocd" | sha256sum --check
+          sudo install -m 0755 argocd /usr/local/bin/argocd
+          rm argocd
+          kubectl -n kube-system rollout status deployment/metrics-server --timeout=180s
+          kubectl -n ingress-nginx rollout status deployment/ingress-nginx-controller --timeout=240s
+          kubectl -n argocd rollout status statefulset/argocd-application-controller --timeout=300s
+          kubectl -n argocd rollout status deployment/argocd-repo-server --timeout=300s
+      - name: Sync, promote, roll back
+        run: bash "${K8S_DIR}/scripts/prod_drill.sh"
+      - name: Cluster state on failure
+        if: failure()
+        run: |
+          kubectl -n argocd get applications.argoproj.io -o wide || true
+          kubectl -n argocd describe application release-tracker-prod || true
+          kubectl -n release-tracker-prod get all,ingress,networkpolicy,events || true
+          kubectl -n argocd logs deployment/argocd-repo-server --tail=60 || true
+
   verify-published-image:
     name: Verify the signature of the published image (cosign)
     runs-on: ubuntu-latest
