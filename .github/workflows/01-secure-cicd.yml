@@ -92,14 +92,29 @@ jobs:
           build-args: APP_VERSION=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - name: Smoke test the container
+      - name: Smoke test the container with a read-only root and no capabilities
+        # The same flags as `make run`. The last check proves the flags are in force, not just passed.
         run: |
-          docker run -d --name rt -p 8080:8080 release-tracker:ci
+          docker run -d --name rt -p 8080:8080 \
+            --read-only --cap-drop ALL --security-opt no-new-privileges release-tracker:ci
           for _ in $(seq 1 20); do
             curl -fsS http://127.0.0.1:8080/healthz && break
             sleep 1
           done
           curl -fsS http://127.0.0.1:8080/metrics | grep -q '^app_info'
+          docker exec -i rt python - <<'PY'
+          import errno
+          try:
+              open("/tmp/probe", "w")
+          except OSError as e:
+              assert e.errno == errno.EROFS, e
+          else:
+              raise SystemExit("the root filesystem is writable")
+          status = dict(line.split(":", 1) for line in open("/proc/1/status") if ":" in line)
+          assert int(status["CapBnd"], 16) == 0, "capabilities were not dropped"
+          assert status["NoNewPrivs"].strip() == "1", "no-new-privileges is not set"
+          print("read-only root, no capabilities, no new privileges: confirmed")
+          PY
           docker rm -f rt
       - name: Vulnerability scan (fail on HIGH/CRITICAL)
         # Run Trivy from its pinned container image instead of a third-party action:
