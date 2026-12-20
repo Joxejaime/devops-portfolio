@@ -102,8 +102,19 @@ The same two faults, held for 15 minutes on 2026-12-20 with Prometheus and Alert
 | 30% errors on checkout | 159 s | 939 s | 309 s | [errors](game-days/alerts-checkout-errors.md) |
 | +400 ms on checkout | 138 s | 917 s | 287 s | [latency](game-days/alerts-checkout-latency.md) |
 
-**What this does not prove:** that production would page this fast. Prometheus had two minutes of history, so its one-hour window
-filled with errors quickly. With an hour of healthy traffic behind it, the simulator puts these pages at 3 and 9 minutes.
+Those runs started with two minutes of history, so the one-hour window filled with errors quickly. The same day I repeated them
+([run](https://github.com/Joxejaime/devops-portfolio/actions/runs/50641637101)) with an hour of healthy traffic first and the fault held for 30 minutes:
+
+| Fault | Page in Alertmanager | Simulator's estimate | Ticket, suppressed by the page | Page resolved after the fault ended | Report |
+|---|---|---|---|---|---|
+| 30% errors on checkout | 223 s | 3 min | 941 s | 312 s | [errors](game-days/alerts-checkout-errors-long.md) |
+| +400 ms on checkout | 339 s | 9 min | 967 s | 308 s | [latency](game-days/alerts-checkout-latency-long.md) |
+
+The latency page beat the estimate because the simulator assumes steady traffic. The experiment adds 25 requests a second to a background of
+about 20 across all routes, so bad requests weigh more in the one-hour window.
+
+**What this does not prove:** that production would page this fast. The six-hour and longer windows still held only about an hour of data, so
+the tickets came earlier than they would with full windows, and the receivers are placeholders.
 
 ## Evidence: a week of real traffic
 

@@ -26,12 +26,13 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import __version__
+from .bedrock import BedrockProvider
 from .cache import TTLCache
 from .config import Config
 from .limits import BudgetTracker, TenantRateLimiter, TokenBucket
 from .logging_setup import configure
 from .metrics import GatewayMetrics
-from .providers import FaultConfig, MockProvider
+from .providers import FaultConfig, MockProvider, Provider
 from .resilience import CircuitBreaker, CircuitState
 from .router import Gateway, GatewayError, ProviderSlot
 
@@ -92,10 +93,17 @@ def build_app(config: Config, *, sleep=time.sleep, rng=None) -> App:
         )
 
     slots = []
-    for name, latency in (("primary", config.primary_latency), ("fallback", config.fallback_latency)):
-        provider = MockProvider(
-            name, base_latency=latency, jitter=latency * 0.3, faults=faults[name], sleep=sleep, rng=rng
-        )
+    for name, latency, model in (
+        ("primary", config.primary_latency, config.primary_model),
+        ("fallback", config.fallback_latency, config.fallback_model),
+    ):
+        provider: Provider
+        if model:
+            provider = BedrockProvider(name, model, config.bedrock_region, faults=faults[name])
+        else:
+            provider = MockProvider(
+                name, base_latency=latency, jitter=latency * 0.3, faults=faults[name], sleep=sleep, rng=rng
+            )
         breaker = CircuitBreaker(
             name,
             failure_threshold=config.breaker_failure_threshold,

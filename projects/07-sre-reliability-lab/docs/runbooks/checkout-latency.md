@@ -25,5 +25,9 @@ Nothing is failing; users are waiting. The availability SLO can look perfectly h
 The SLO threshold (`le="0.3"`) must match a real histogram bucket. If you change the threshold, change the
 service's bucket boundaries in the same pull request, or the SLI silently stops measuring what you think.
 
-## 4. After
+## 4. Confirm recovery
+Expect the page to stay up for about five minutes after the fix, while its 5-minute window empties (287 s in the drill on
+2026-12-20). Until then, judge the fix by the share of requests over 300 ms, not by the alert.
+
+## 5. After
 Postmortem if paged; record budget consumed; consider whether 300 ms still reflects what users need.

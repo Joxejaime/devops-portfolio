@@ -32,7 +32,8 @@ trap cleanup EXIT
 step() { echo; echo "=== $*"; }
 app_field() { kubectl -n argocd get application "$APP" -o jsonpath="{$1}"; }
 request() { curl -sS --max-time 5 --cacert "$work/tls.crt" --resolve "$HOST:443:127.0.0.1" "https://$HOST$1" "${@:2}"; }
-version() { request /metrics | sed -n 's/^app_info{version="\(.*\)"} 1$/\1/p'; }
+# /metrics is not public, so the drill reads the running version through an Ingress of its own, on another host name.
+version() { curl -sS --max-time 5 --resolve "drill.example.com:80:127.0.0.1" http://drill.example.com/metrics | sed -n 's/^app_info{version="\(.*\)"} 1$/\1/p'; }
 
 set_release() { # commit a prod image digest to the private copy, like a merged promotion pull request
   sed -i -E "s#^( *)(newTag|digest): .*#\1digest: $1#" "$repo/$OVERLAY"
@@ -109,9 +110,17 @@ first_sync=$took
 kubectl -n "$APP" create secret tls release-tracker-tls --cert="$work/tls.crt" --key="$work/tls.key"
 zones=$(kubectl -n "$APP" get pods -l app.kubernetes.io/name=release-tracker -o jsonpath='{range .items[*]}{.spec.nodeName}{"\n"}{end}' | sort -u | wc -l)
 [ "$zones" -eq 3 ] || { echo "expected three replicas in three zones, found $zones"; exit 1; }
+kubectl -n "$APP" create ingress drill-version --class=nginx --rule="drill.example.com/metrics=release-tracker:http"
+for _ in $(seq 1 60); do version 2>/dev/null | grep -q . && break; sleep 1; done
 for _ in $(seq 1 60); do request /healthz -f >/dev/null 2>&1 && break; sleep 1; done
 version_a=$(version)
-[ -n "$version_a" ] || { echo "no answer over HTTPS"; exit 1; }
+[ -n "$version_a" ] || { echo "no version from the pods"; exit 1; }
+request /healthz -f >/dev/null || { echo "no answer over HTTPS"; exit 1; }
+metrics=$(request /metrics -o /dev/null -w '%{http_code}')
+[ "$metrics" = 404 ] || { echo "/metrics should not be public, got $metrics"; exit 1; }
+api=$(request /api/deployments -o /dev/null -w '%{http_code}')
+[ "$api" = 200 ] || { echo "the API should be public, got $api"; exit 1; }
+echo "public: /api answers $api, /metrics answers $metrics"
 redirect=$(curl -s -o /dev/null -w '%{http_code}' --resolve "$HOST:80:127.0.0.1" "http://$HOST/healthz")
 [ "$redirect" = 308 ] || { echo "plain HTTP should redirect, got $redirect"; exit 1; }
 echo "Synced and Healthy in ${first_sync}s, 3 zones, TLS verified, HTTP redirects ($redirect), version $version_a"
@@ -160,7 +169,7 @@ echo "requests during promotion and rollback: $total, not answered with 200: $fa
   echo "| Step | Result |"
   echo "|---|---|"
   echo "| Registered | \`OutOfSync\`, nothing deployed until a person synced |"
-  echo "| First sync | Synced and Healthy in ${first_sync} s, 3 replicas in 3 zones, HTTPS with a verified certificate |"
+  echo "| First sync | Synced and Healthy in ${first_sync} s, 3 replicas in 3 zones, HTTPS with a verified certificate, /metrics not public |"
   echo "| Default-deny policy | a pod in another namespace was blocked |"
   echo "| Promotion | stayed on release A until synced, then release B in ${promote} s |"
   echo "| Rollback | \`git revert\` and a sync: release A back in ${rollback} s |"

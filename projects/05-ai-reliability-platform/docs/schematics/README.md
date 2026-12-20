@@ -5,14 +5,14 @@ Diagrams are Mermaid, so GitHub renders them inline below. Each also has a rende
 
 ## System architecture
 
-What runs where. The gateway is one stdlib Python process; Prometheus scrapes it and evaluates the SLO rules in observability/rules/slo.yml, Grafana reads Prometheus. Providers are mocks.
+What runs where. The gateway is one stdlib Python process; Prometheus scrapes it and evaluates the SLO rules in observability/rules/slo.yml, Grafana reads Prometheus. Providers are mocks by default and can be real models on Amazon Bedrock.
 
 ```mermaid
 %% title: System architecture
 %% headline: An AI gateway built to keep answering when a provider fails
 %% takeaway: Rate limits, budgets, cache, two providers, metrics and SLO alerts in one small service.
 %% legend: entry=Client,app=Gateway,guard=Circuit breakers,neutral=External provider,obs=Observability,alert=On-call
-%% caption: What runs where. The gateway is one stdlib Python process; Prometheus scrapes it and evaluates the SLO rules in observability/rules/slo.yml, Grafana reads Prometheus. Providers are mocks.
+%% caption: What runs where. The gateway is one stdlib Python process; Prometheus scrapes it and evaluates the SLO rules in observability/rules/slo.yml, Grafana reads Prometheus. Providers are mocks by default and can be real models on Amazon Bedrock.
 flowchart TB
     client["Client / tenant<br/>POST /v1/chat with X-Tenant header"]
     subgraph gw["Gateway process"]

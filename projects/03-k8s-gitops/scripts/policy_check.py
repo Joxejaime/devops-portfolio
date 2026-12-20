@@ -98,6 +98,9 @@ def check(docs: list[dict]) -> list[str]:
         for rule in ing["spec"].get("rules", []):
             if rule.get("host") not in tls_hosts:
                 errs.append(f"{label}: host {rule.get('host')!r} is not covered by a spec.tls entry (plain HTTP)")
+            for path in (p.get("path", "/") for p in rule.get("http", {}).get("paths", [])):
+                if "/metrics/".startswith(path.rstrip("/") + "/"):
+                    errs.append(f"{label}: path {path!r} exposes /metrics to clients")
 
     namespaces = {d["metadata"]["name"]: d for d in by_kind.get("Namespace", [])}
     used = {d["metadata"].get("namespace") for d in docs if d["kind"] in WORKLOADS}
