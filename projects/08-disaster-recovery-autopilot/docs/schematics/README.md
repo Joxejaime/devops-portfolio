@@ -148,7 +148,7 @@ flowchart LR
 %% caption: .github/workflows/08-disaster-recovery-autopilot.yml at the repository root. The verify job runs the tests and all three recovery drills against a real PostgreSQL server, replays a sample incident and the FutIn alarms, and keeps the postmortem drafts as an artifact. The Terraform module is validated, not applied.
 flowchart TB
     trigger(["Push or pull request<br/>touching this project"])
-    verify["Job: verify<br/>93 tests, three recovery drills,<br/>incident replays"]
+    verify["Job: verify<br/>101 tests, three recovery drills,<br/>incident replays"]
     tf["Job: terraform<br/>backup bucket module"]
     prom["Job: prometheus-rules<br/>promtool check rules"]
     drafts[("Postmortem drafts<br/>kept as an artifact")]
@@ -172,3 +172,37 @@ flowchart TB
 ```
 
 [SVG](04-delivery-pipeline.svg) · [source](04-delivery-pipeline.mmd)
+
+## Rebuilding a lost server
+
+playbooks/host-rebuild-dev.yaml. An alert from project 04 starts project 02's Terraform and Ansible, which deploy project 01's image at the digest project 03 promoted, then restore the newest verified snapshot. CI runs the Ansible, restore and verification steps on every change with a container as the server. The Terraform step and the Session Manager connection have not run against real AWS.
+
+```mermaid
+%% title: Rebuilding a lost server
+%% headline: A lost server, rebuilt without a person
+%% takeaway: Terraform makes it, Ansible configures it, the snapshot fills it, and checks decide.
+%% legend: alert=Alert,cloud=Terraform,guard=Configuration,app=Application,data=Data,ok=Proof
+%% caption: playbooks/host-rebuild-dev.yaml. An alert from project 04 starts project 02's Terraform and Ansible, which deploy project 01's image at the digest project 03 promoted, then restore the newest verified snapshot. CI runs the Ansible, restore and verification steps on every change with a container as the server. The Terraform step and the Session Manager connection have not run against real AWS.
+flowchart LR
+    lost(["Server lost<br/>TargetDown, platform: host"]) --> tf["Terraform (02)<br/>envs/dev-host"]
+    tf --> conf["Ansible (02)<br/>baseline, Docker"]
+    conf --> dep["Ansible (02)<br/>01's image, 03's digest"]
+    dep --> rest[("Restore (08)<br/>newest verified snapshot")]
+    rest --> ver["Verify<br/>probes, data checks, test order"]
+    ver --> pm(["Postmortem draft"])
+
+    classDef alert fill:#FFE8EC,stroke:#E11D48,stroke-width:2.5px,color:#6B0A20
+    classDef data fill:#FFF4D6,stroke:#D97706,stroke-width:2.5px,color:#4D2B00
+    classDef guard fill:#E3F8F3,stroke:#0D9488,stroke-width:2.5px,color:#053F3A
+    classDef ok fill:#E2F8E8,stroke:#16A34A,stroke-width:2.5px,color:#06361A
+    classDef app fill:#E6F0FF,stroke:#2563EB,stroke-width:2.5px,color:#0B2A5B
+    classDef cloud fill:#FFEEDC,stroke:#EA580C,stroke-width:2.5px,color:#431407
+    class lost alert
+    class tf cloud
+    class conf guard
+    class dep app
+    class rest data
+    class ver,pm ok
+```
+
+[SVG](05-host-rebuild.svg) · [source](05-host-rebuild.mmd)

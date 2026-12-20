@@ -1,0 +1,2 @@
+# Swap turns a memory spike into slowness instead of a killed process. 0 = no swapfile.
+baseline_swap_mb: 1024

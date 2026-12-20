@@ -1,0 +1,7 @@
+# A local container that stands in for the server (project 08's scripts/host_drill.py starts it under this name).
+app_host:
+  hosts:
+    release-tracker-drill-host:
+      ansible_connection: community.docker.docker
+      baseline_swap_mb: 0 # a container shares the kernel of its host and cannot add swap
+      app_backup_store: /snapshots

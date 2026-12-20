@@ -21,7 +21,7 @@ locals {
   public_cidrs  = [for i in range(var.az_count) : cidrsubnet(var.cidr_block, 4, i)]
   private_cidrs = [for i in range(var.az_count) : cidrsubnet(var.cidr_block, 4, i + 8)]
 
-  nat_count = var.single_nat_gateway ? 1 : var.az_count
+  nat_count = var.enable_nat_gateway ? (var.single_nat_gateway ? 1 : var.az_count) : 0
 }
 
 resource "aws_vpc" "this" {
@@ -107,7 +107,7 @@ resource "aws_route_table" "private" {
 }
 
 resource "aws_route" "private_nat" {
-  count = var.az_count
+  count = var.enable_nat_gateway ? var.az_count : 0
 
   route_table_id         = aws_route_table.private[count.index].id
   destination_cidr_block = "0.0.0.0/0"

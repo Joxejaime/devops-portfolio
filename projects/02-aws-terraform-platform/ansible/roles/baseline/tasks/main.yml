@@ -1,0 +1,41 @@
+- name: Require the system the roles were tested on
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] == 'Ubuntu'
+      - ansible_facts['distribution_version'] == '24.04'
+      - ansible_facts['architecture'] == 'x86_64'
+    fail_msg: These roles are written and tested for Ubuntu 24.04 on x86_64.
+
+- name: Install base packages
+  ansible.builtin.apt:
+    name: [ca-certificates, curl, cron]
+    update_cache: true
+    cache_valid_time: 3600
+    install_recommends: false
+
+- name: Add swap
+  when: baseline_swap_mb | int > 0
+  block:
+    - name: Create the swapfile
+      ansible.builtin.command:
+        cmd: dd if=/dev/zero of=/swapfile bs=1M count={{ baseline_swap_mb | int }}
+        creates: /swapfile
+    - name: Restrict the swapfile to root
+      ansible.builtin.file:
+        path: /swapfile
+        owner: root
+        group: root
+        mode: "0600"
+    - name: Read the active swap
+      ansible.builtin.command: swapon --show=NAME --noheadings
+      register: baseline_swap_active
+      changed_when: false
+    - name: Format and enable the swapfile
+      ansible.builtin.shell: mkswap /swapfile && swapon /swapfile
+      when: "'/swapfile' not in baseline_swap_active.stdout_lines"
+      changed_when: true
+    - name: Keep the swapfile after a reboot
+      ansible.builtin.lineinfile:
+        path: /etc/fstab
+        line: /swapfile none swap sw 0 0
+        regexp: ^/swapfile\s

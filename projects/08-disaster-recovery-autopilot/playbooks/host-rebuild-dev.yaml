@@ -1,0 +1,58 @@
+# Rebuild a lost application server, end to end: project 02's Terraform makes a new one, project 02's Ansible turns it
+# into the running service with the image project 03 promoted, and the data comes back from a verified snapshot.
+#
+# The Ansible half and the restore run in CI against a container that stands in for the server (scripts/host_drill.py).
+# NOT RUN against AWS: the Terraform steps and the Session Manager connection are written and checked, not proven.
+#
+# It needs `platform: host` on the alert (a target label in observability/prometheus-snippet.yml). Without it, the same
+# alert means the Fargate layout, and infra-reapply-dev handles it. Prod is never matched.
+#
+# Environment: TF_STATE_BUCKET, AWS_REGION, TF_VAR_backup_bucket, TF_VAR_ingress_cidrs, BACKUP_STORE (s3://bucket/prefix),
+# ANSIBLE_SSM_BUCKET (see 02's ansible/inventory/aws_ec2.yml), SERVICE_URL (`terraform output -raw url` in envs/dev-host;
+# the Elastic IP outlives the server, so it stays valid), and AWS credentials via the normal chain.
+name: host-rebuild-dev
+match:
+  alertname: TargetDown
+  service: release-tracker
+  environment: dev
+  platform: host
+max_attempts: 1
+objectives:
+  rto_seconds: 1800     # impact start to verified recovery
+  rpo_seconds: 90000    # one snapshot a night: up to a day of writes, plus an hour for the job itself
+steps:
+  - name: terraform init (remote state)
+    run:
+      - terraform
+      - "-chdir={playbook_dir}/../../02-aws-terraform-platform/envs/dev-host"
+      - init
+      - -input=false
+      - "-backend-config=bucket={env.TF_STATE_BUCKET}"
+      - "-backend-config=key=release-tracker/dev-host/terraform.tfstate"
+      - "-backend-config=region={env.AWS_REGION}"
+      - "-backend-config=use_lockfile=true"
+    timeout: 300
+  - name: terraform apply (a new server if the old one is gone)
+    run:
+      - terraform
+      - "-chdir={playbook_dir}/../../02-aws-terraform-platform/envs/dev-host"
+      - apply
+      - -input=false
+      - -auto-approve
+      - -lock-timeout=5m
+    timeout: 900
+  - name: "Ansible: configure the server and deploy"
+    run: ["{python}", "{playbook_dir}/../scripts/ansible_recover.py", "baseline,deploy"]
+    timeout: 1500
+  - name: "Ansible: restore the newest verified snapshot"
+    run: ["{python}", "{playbook_dir}/../scripts/ansible_recover.py", "restore"]
+    timeout: 900
+verify:
+  url: "{env.SERVICE_URL}/healthz"
+  successes: 3
+  interval_seconds: 5
+  timeout_seconds: 300
+  checks:
+    - name: Validate recovered data and write path on the server
+      run: ["{python}", "{playbook_dir}/../scripts/ansible_recover.py", "verify"]
+      timeout: 600

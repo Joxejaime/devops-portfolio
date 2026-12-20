@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail if the supply-chain pinning has regressed.
 
-Two rules, both learned the hard way:
+Four rules, most of them learned the hard way:
 
   1. Every `uses:` in a workflow names a 40-character commit SHA, not a tag. Tags are mutable:
      the publisher can repoint them, and several of these actions run in jobs holding
@@ -13,6 +13,9 @@ Two rules, both learned the hard way:
 
   3. Every dependency in a requirements file is pinned with `==`. An unbounded `ruff` turns CI
      red on someone else's release schedule.
+
+  4. Every Ansible collection in a `requirements.yml` names one exact version. Galaxy installs the
+     newest release otherwise, and these collections run as root on the server being recovered.
 
 Dependabot has twice proposed changes that would undo rule 1, because its branch was cut before
 the pins landed. This check makes that impossible to merge by accident rather than relying on a
@@ -95,7 +98,7 @@ def check_tool_versions(root: pathlib.Path) -> list[str]:
 
 def check_requirements(root: pathlib.Path) -> list[str]:
     problems = []
-    for req in sorted(root.glob("projects/*/requirements*.txt")):
+    for req in sorted(root.glob("projects/**/requirements*.txt")):
         for n, raw in enumerate(req.read_text().splitlines(), 1):
             line = raw.split("#", 1)[0].strip()
             if not line or line.startswith("-r "):
@@ -107,9 +110,28 @@ def check_requirements(root: pathlib.Path) -> list[str]:
     return problems
 
 
+COLLECTION_RE = re.compile(r"^\s*-\s*(?:name:\s*)?([\w.]+)")
+EXACT_VERSION_RE = re.compile(r"^\s*version:\s*[\"']?\d+\.\d+\.\d+[\"']?\s*(?:#.*)?$")
+
+
+def check_collections(root: pathlib.Path) -> list[str]:
+    """No YAML parser on purpose: this guard runs on the standard library alone."""
+    problems = []
+    for req in sorted(root.glob("projects/**/requirements.yml")):
+        lines = req.read_text().splitlines()
+        entries = [n for n, line in enumerate(lines) if COLLECTION_RE.match(line)]
+        for n, end in zip(entries, [*entries[1:], len(lines)]):
+            if not any(EXACT_VERSION_RE.match(line) for line in lines[n + 1 : end]):
+                name = COLLECTION_RE.match(lines[n]).group(1)
+                problems.append(
+                    f"{req.relative_to(root)}:{n + 1}: collection '{name}' has no exact version"
+                )
+    return problems
+
+
 def main() -> int:
     root = pathlib.Path(__file__).resolve().parent.parent
-    problems = check_workflows(root) + check_tool_versions(root) + check_requirements(root)
+    problems = check_workflows(root) + check_tool_versions(root) + check_requirements(root) + check_collections(root)
     if problems:
         print(f"Supply-chain guard: {len(problems)} problem(s)\n", file=sys.stderr)
         for p in problems:
@@ -120,7 +142,7 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
-    print("Supply-chain guard: actions SHA-pinned, tool versions pinned, requirements pinned with ==")
+    print("Supply-chain guard: actions SHA-pinned, tool versions pinned, requirements and collections pinned")
     return 0
 
 

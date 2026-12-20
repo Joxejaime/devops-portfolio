@@ -1,0 +1,18 @@
+app_dir: /opt/release-tracker
+app_projects_dir: "{{ role_path }}/../../../.."
+
+# The digest comes from project 03's dev overlay, the one its promote job writes after verifying 01's signature. A
+# recovery therefore runs what was already promoted, and is not a way around the release gates.
+app_overlay: "{{ (lookup('ansible.builtin.file', app_projects_dir ~ '/03-k8s-gitops/k8s/overlays/dev/kustomization.yaml') | from_yaml).images[0] }}"
+app_image: "{{ app_overlay.name }}@{{ app_overlay.digest }}"
+
+# The same image is the database and the base of the recovery tools, so pg_dump always matches the server.
+app_postgres_image: postgres:16@sha256:ecbbbb0453093dc78b6b392958709fe7a7c631c1e860f0123ef4938c2c5246ea
+
+# Where project 08's snapshots are: s3://bucket/prefix, or an absolute directory on the server.
+app_backup_store: ""
+app_backup_minute: "15"
+app_backup_hour: "3"
+
+# Only for the first deploy of a new environment. A rebuild must leave the database empty, for the restore to fill.
+app_init_schema: false

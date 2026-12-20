@@ -122,10 +122,40 @@ class RequirementPinning(Sandbox):
         self.assertEqual(len(guard.check_requirements(self.tmp)), 1)
 
 
+class NestedRequirements(Sandbox):
+    def test_a_requirements_file_in_a_subfolder_is_checked(self) -> None:
+        """02's ansible/requirements.txt would have been invisible to the old one-level search."""
+        nested = self.tmp / "projects" / "demo" / "ansible"
+        nested.mkdir()
+        (nested / "requirements.txt").write_text("molecule>=26\n")
+        self.assertEqual(len(guard.check_requirements(self.tmp)), 1)
+
+
+class CollectionPinning(Sandbox):
+    def collections(self, body: str) -> list[str]:
+        (self.tmp / "projects" / "demo" / "requirements.yml").write_text("collections:\n" + body)
+        return guard.check_collections(self.tmp)
+
+    def test_exact_version_passes(self) -> None:
+        self.assertEqual(self.collections('  - name: a.b # why\n    version: 1.2.3\n  - name: c.d\n    version: "4.5.6"\n'), [])
+
+    def test_missing_version_is_caught(self) -> None:
+        self.assertIn("'a.b'", self.collections("  - name: a.b\n")[0])
+        self.assertIn("'a.b'", self.collections("  - a.b\n")[0])
+
+    def test_range_is_caught(self) -> None:
+        self.assertEqual(len(self.collections('  - name: a.b\n    version: ">=1.2.3"\n')), 1)
+
+    def test_a_later_version_does_not_cover_an_earlier_collection(self) -> None:
+        problems = self.collections("  - name: a.b\n  - name: c.d\n    version: 1.2.3\n")
+        self.assertEqual(len(problems), 1)
+        self.assertIn("'a.b'", problems[0])
+
+
 class RealRepository(unittest.TestCase):
     def test_this_repository_currently_passes(self) -> None:
         self.assertEqual(
-            guard.check_workflows(ROOT) + guard.check_tool_versions(ROOT) + guard.check_requirements(ROOT),
+            guard.check_workflows(ROOT) + guard.check_tool_versions(ROOT) + guard.check_requirements(ROOT) + guard.check_collections(ROOT),
             [],
         )
 

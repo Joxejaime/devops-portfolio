@@ -1,0 +1,38 @@
+# Turns an empty Ubuntu 24.04 server into the running service with its data back.
+#
+#   ansible-playbook recover.yml                    everything, in order
+#   ansible-playbook recover.yml --tags baseline    packages, swap, Docker
+#   ansible-playbook recover.yml --tags deploy      the image project 03 promoted, PostgreSQL, orders, nightly snapshot
+#   ansible-playbook recover.yml --tags restore     newest snapshot that proves itself (only into an empty database)
+#   ansible-playbook recover.yml --tags verify      changes nothing: health, data checks, a test write
+#
+# Running it twice changes nothing the second time. Project 08's host-rebuild-dev runs it after Terraform.
+- name: Recover the application host
+  hosts: app_host
+  gather_facts: false
+  become: true
+  pre_tasks:
+    - name: Refuse to work on more than one server
+      ansible.builtin.assert:
+        that: ansible_play_hosts_all | length == 1
+        fail_msg: "Expected one server, found {{ ansible_play_hosts_all | length }}: {{ ansible_play_hosts_all }}"
+      tags: [always]
+    - name: Wait until the server accepts a session
+      ansible.builtin.wait_for_connection:
+        timeout: 600
+      tags: [always]
+    - name: Read what the server is
+      ansible.builtin.setup:
+        gather_subset: ["!all", "!min", distribution, architecture]
+      tags: [always]
+  roles:
+    - role: baseline
+      tags: [baseline]
+    - role: docker
+      tags: [baseline]
+    - role: app
+      tags: [deploy]
+    - role: restore
+      tags: [restore]
+    - role: verify
+      tags: [verify]

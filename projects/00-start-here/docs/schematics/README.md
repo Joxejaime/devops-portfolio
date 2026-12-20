@@ -74,3 +74,43 @@ flowchart TB
 ```
 
 [SVG](00-end-to-end.svg) · [source](00-end-to-end.mmd)
+
+## Eight components, one lifecycle
+
+projects/01 to 08 as stages of one software delivery lifecycle. 01, 02, 03, 04 and 08 follow the same service. 05, 06 and 07 cover their stage with their own service. FutIn runs stages 2, 3, 5, 7 and 8 on a real product, in its own adjusted versions.
+
+```mermaid
+%% title: Eight components, one lifecycle
+%% headline: From an idea to a recovered incident, and back to the next change
+%% takeaway: The image built in 01 is the one 08 puts back after a disaster.
+%% legend: entry=Start,guard=Build,cloud=Infrastructure,app=Release,obs=Observe,data=Resilience,alert=Failure,ok=Recovery
+%% caption: projects/01 to 08 as stages of one software delivery lifecycle. 01, 02, 03, 04 and 08 follow the same service. 05, 06 and 07 cover their stage with their own service. FutIn runs stages 2, 3, 5, 7 and 8 on a real product, in its own adjusted versions.
+flowchart LR
+    s6(["1 Start · 06<br/>service template, policies"]) --> s1["2 Build · 01<br/>test, scan, sign"]
+    s1 --> s2["3 Provision · 02<br/>Terraform, Ansible"]
+    s2 --> s3["4 Release · 03<br/>promote the digest"]
+    s3 --> s4["5 Observe · 04<br/>SLOs, alerts, traces"]
+    s4 --> s5["6 Stay up · 05<br/>retries, fallback"]
+    s5 --> s7["7 Rehearse · 07<br/>chaos, game days"]
+    s7 --> s8(["8 Recover · 08<br/>rebuild, restore, postmortem"])
+    s8 -.->|"postmortem actions"| s6
+
+    classDef entry fill:#EEF2FF,stroke:#6366F1,stroke-width:2.5px,color:#1E1B4B
+    classDef guard fill:#E3F8F3,stroke:#0D9488,stroke-width:2.5px,color:#053F3A
+    classDef cloud fill:#FFEEDC,stroke:#EA580C,stroke-width:2.5px,color:#431407
+    classDef app fill:#E6F0FF,stroke:#2563EB,stroke-width:2.5px,color:#0B2A5B
+    classDef obs fill:#F1EAFE,stroke:#7C3AED,stroke-width:2.5px,color:#2E1065
+    classDef data fill:#FFF4D6,stroke:#D97706,stroke-width:2.5px,color:#4D2B00
+    classDef alert fill:#FFE8EC,stroke:#E11D48,stroke-width:2.5px,color:#6B0A20
+    classDef ok fill:#E2F8E8,stroke:#16A34A,stroke-width:2.5px,color:#06361A
+    class s6 entry
+    class s1 guard
+    class s2 cloud
+    class s3 app
+    class s4 obs
+    class s5 data
+    class s7 alert
+    class s8 ok
+```
+
+[SVG](01-lifecycle.svg) · [source](01-lifecycle.mmd)

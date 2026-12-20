@@ -1,0 +1,96 @@
+- name: Refuse an image that is not pinned, or a deploy with no snapshot store
+  ansible.builtin.assert:
+    that:
+      - app_image is match('^[a-z0-9./_-]+@sha256:[0-9a-f]{64}$')
+      - app_backup_store is match('^(s3://|/)')
+    fail_msg: app_image must be name@sha256:digest, and app_backup_store must be s3://bucket/prefix or an absolute path.
+
+- name: Create the application directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  loop: ["{{ app_dir }}", "{{ app_dir }}/recovery"]
+
+- name: Create the snapshot directory when snapshots stay on the server
+  ansible.builtin.file:
+    path: "{{ app_backup_store }}"
+    state: directory
+    owner: "999" # the postgres user of the recovery image
+    group: "999"
+    mode: "0750"
+  when: app_backup_store.startswith('/')
+
+# Made on the server, so it never passes through the machine that runs Ansible or the connection's transfer bucket.
+- name: Generate the database password once, on first deploy
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail; umask 077;
+      printf 'POSTGRES_PASSWORD=%s\n' "$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')" > .env.new && mv .env.new .env
+    chdir: "{{ app_dir }}"
+    executable: /bin/bash
+    creates: "{{ app_dir }}/.env" # an existing database keeps its password
+
+- name: Copy project 08's recovery tools
+  ansible.builtin.copy:
+    src: "{{ app_projects_dir }}/08-disaster-recovery-autopilot/{{ item }}"
+    dest: "{{ app_dir }}/recovery/{{ item | dirname }}{{ '/' if item | dirname else '' }}"
+    owner: root
+    group: root
+    mode: "0644"
+    directory_mode: "0755"
+  loop:
+    - requirements.txt
+    - demo/orders.py
+    - demo/schema.sql
+    - scripts/recover.py
+    - recovery/__init__.py
+    - recovery/cli.py
+    - recovery/pg.py
+    - recovery/snapshots.py
+    - recovery/store.py
+    - recovery/validate.py
+  register: app_tools
+
+- name: Write the recovery image's Dockerfile
+  ansible.builtin.template:
+    src: Dockerfile.j2
+    dest: "{{ app_dir }}/recovery/Dockerfile"
+    owner: root
+    group: root
+    mode: "0644"
+  register: app_dockerfile
+
+- name: Write the Compose file
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ app_dir }}/compose.yml"
+    owner: root
+    group: root
+    mode: "0640"
+
+- name: Start the services and wait until they are healthy
+  community.docker.docker_compose_v2:
+    project_src: "{{ app_dir }}"
+    build: "{{ 'always' if app_tools is changed or app_dockerfile is changed else 'policy' }}"
+    remove_orphans: true
+    wait: true
+    wait_timeout: 240
+
+- name: Create the empty tables of a new environment
+  ansible.builtin.command:
+    cmd: docker compose run --rm -T --entrypoint python recovery demo/orders.py --init-schema
+    chdir: "{{ app_dir }}"
+  when: app_init_schema | bool
+  changed_when: false # CREATE TABLE IF NOT EXISTS
+
+- name: Schedule the nightly snapshot (it refuses data that fails its checks)
+  ansible.builtin.cron:
+    name: orders snapshot
+    cron_file: release-tracker
+    user: root
+    minute: "{{ app_backup_minute }}"
+    hour: "{{ app_backup_hour }}"
+    job: cd {{ app_dir }} && docker compose run --rm -T recovery snapshot >> /var/log/orders-snapshot.log 2>&1

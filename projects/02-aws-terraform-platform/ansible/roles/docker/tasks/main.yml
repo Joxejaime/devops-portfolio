@@ -1,0 +1,57 @@
+- name: Create the apt keyring directory
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Trust Docker's signing key for Docker's repository only
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    dest: /etc/apt/keyrings/docker.asc
+    owner: root
+    group: root
+    mode: "0644"
+  register: docker_key
+  retries: 5
+  delay: 5
+  until: docker_key is succeeded
+
+- name: Add Docker's repository
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/docker.list
+    content: "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu noble stable\n"
+    owner: root
+    group: root
+    mode: "0644"
+  register: docker_repository
+
+# The next task needs the list now, so a handler at the end of the play would be too late.
+- name: Refresh the package list for a new repository # noqa: no-handler
+  ansible.builtin.apt:
+    update_cache: true
+  when: docker_repository is changed
+
+- name: Install Docker and Compose
+  ansible.builtin.apt:
+    name: "{{ docker_packages }}"
+    install_recommends: false
+
+- name: Cap container logs so they cannot fill the disk
+  ansible.builtin.copy:
+    dest: /etc/docker/daemon.json
+    content: "{{ {'log-driver': 'json-file', 'log-opts': {'max-size': '10m', 'max-file': '3'}} | to_nice_json }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Docker
+
+- name: Start Docker now and on every boot
+  ansible.builtin.systemd_service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Apply a changed Docker configuration before anything runs on it
+  ansible.builtin.meta: flush_handlers

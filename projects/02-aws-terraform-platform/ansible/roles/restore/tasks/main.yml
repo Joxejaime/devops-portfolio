@@ -1,0 +1,58 @@
+- name: Look for the table that shows the database is in use
+  ansible.builtin.command:
+    cmd: >-
+      docker compose exec -T {{ restore_db_service }} psql -U {{ restore_db_user }} -d {{ restore_db_name }} -Atc
+      "SELECT to_regclass('public.{{ restore_probe_table }}') IS NOT NULL"
+    chdir: "{{ restore_app_dir }}"
+  register: restore_table
+  changed_when: false
+
+- name: Look for data in it
+  ansible.builtin.command:
+    cmd: >-
+      docker compose exec -T {{ restore_db_service }} psql -U {{ restore_db_user }} -d {{ restore_db_name }} -Atc
+      "SELECT EXISTS (SELECT 1 FROM {{ restore_probe_table }})"
+    chdir: "{{ restore_app_dir }}"
+  register: restore_rows
+  when: restore_table.stdout == 't'
+  changed_when: false
+
+- name: Decide whether there is live data to protect
+  ansible.builtin.set_fact:
+    restore_has_data: "{{ restore_table.stdout == 't' and restore_rows.stdout | default('f') == 't' }}"
+
+- name: Say why nothing is restored
+  ansible.builtin.debug:
+    msg: The database already holds data, so it is left alone. Pass -e restore_replace_data=true to replace it.
+  when: restore_has_data and not restore_replace_data | bool
+
+- name: Keep a copy of the data about to be replaced
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail; umask 077; mkdir -p before-restore;
+      f="before-restore/{{ restore_db_name }}-$(date -u +%Y%m%dT%H%M%SZ).dump";
+      docker compose exec -T {{ restore_db_service }}
+      pg_dump -U {{ restore_db_user }} -d {{ restore_db_name }} --format=custom > "$f.part"
+      && mv "$f.part" "$f" && echo "$f"
+    chdir: "{{ restore_app_dir }}"
+    executable: /bin/bash
+  when: restore_has_data and restore_replace_data | bool
+  changed_when: true
+
+# Here restore_command is project 08's recover.py, which does the proving: checksum, restore into a scratch database,
+# compare with the manifest, and only then the real database, which it checks again. It skips a snapshot that fails and
+# refuses when none passes.
+- name: Restore the newest snapshot that proves itself
+  ansible.builtin.command:
+    cmd: "{{ restore_command }}"
+    chdir: "{{ restore_app_dir }}"
+  when: not restore_has_data or restore_replace_data | bool
+  changed_when: true
+  register: restore_run
+
+- name: Restart what keeps connections to the old data
+  ansible.builtin.command:
+    cmd: docker compose restart {{ restore_restart_services | join(' ') }}
+    chdir: "{{ restore_app_dir }}"
+  when: restore_run is not skipped and restore_restart_services | length > 0
+  changed_when: true

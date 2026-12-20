@@ -5,10 +5,20 @@ on:
     branches: [main]
     paths:
       - "projects/02-aws-terraform-platform/**"
+      # The app role installs the recovery tools of 08 and the image digest that 03 promoted.
+      - "projects/08-disaster-recovery-autopilot/recovery/**"
+      - "projects/08-disaster-recovery-autopilot/demo/**"
+      - "projects/08-disaster-recovery-autopilot/requirements.txt"
+      - "projects/03-k8s-gitops/k8s/overlays/dev/kustomization.yaml"
       - ".github/workflows/02-terraform.yml"
   pull_request:
     paths:
       - "projects/02-aws-terraform-platform/**"
+      # The app role installs the recovery tools of 08 and the image digest that 03 promoted.
+      - "projects/08-disaster-recovery-autopilot/recovery/**"
+      - "projects/08-disaster-recovery-autopilot/demo/**"
+      - "projects/08-disaster-recovery-autopilot/requirements.txt"
+      - "projects/03-k8s-gitops/k8s/overlays/dev/kustomization.yaml"
       - ".github/workflows/02-terraform.yml"
   workflow_dispatch:
     inputs:
@@ -37,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dir: [bootstrap, envs/dev, envs/prod]
+        dir: [bootstrap, envs/dev, envs/dev-host, envs/prod]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -59,9 +69,13 @@ jobs:
           terraform validate
 
   module-tests:
-    name: Network module tests (terraform test)
+    name: Module tests (terraform test, ${{ matrix.module }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [network, ec2-host]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -71,10 +85,33 @@ jobs:
           terraform_version: 1.13.0
           terraform_wrapper: false
       - name: Plan-level tests against a mocked AWS provider
-        working-directory: ${{ env.TF_DIR }}/modules/network
+        working-directory: ${{ env.TF_DIR }}/modules/${{ matrix.module }}
         run: |
           terraform init -backend=false -input=false
           terraform test
+
+  ansible:
+    name: Ansible roles (lint, Molecule, idempotence)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: projects/02-aws-terraform-platform/ansible
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13"
+      - name: Install Ansible, Molecule and the pinned collections
+        run: |
+          pip install -r requirements.txt
+          ansible-galaxy collection install -r requirements.yml
+      - name: ansible-lint (includes the syntax check)
+        run: ansible-lint --offline
+      - name: Set up a server in a container, lose it, recover it, run it again, check it
+        run: molecule test
 
   security:
     name: IaC security scan

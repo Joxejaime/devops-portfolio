@@ -24,6 +24,10 @@ sections are left open on purpose. They are drills, not incidents: nothing in th
 | [`…4e5d`](drills/20261026-123947-ordersdataunhealthy-4e5d.md) | same, but the newest snapshot was taken from already-wrong data | restored it into a scratch database first, saw the order totals did not match their items, **skipped it**, restored the older one | 2.0 s, met | 3.0 s, met |
 | [`…6859`](drills/20261026-123951-ordersdataunhealthy-6859.md) | same, and the only snapshot had rotted | checksum mismatch, refused to restore, gave up after 2 attempts, escalated; the drill then plays the human who rebuilds | 0.8 s, met (the "human" is instant) | **missed**: nothing verified, all 7 orders lost |
 
-The second and third are the useful ones. A restore that "succeeds" with the wrong data, or a snapshot that rotted after
+[`…74b9`](drills/20261220-200624-targetdown-74b9.md) is a different drill, `scripts/host_drill.py`: a whole server, a container, was removed with
+its disk, and 02's Ansible roles rebuilt it. Service and data were back in 2 min 12 s (target 30 min). The 2 orders written after the
+snapshot were lost. `terraform` was a stand-in script, so it says nothing about AWS.
+
+In the table, the second and third are the useful ones. A restore that "succeeds" with the wrong data, or a snapshot that rotted after
 it was verified, is how real recoveries fail. The timings are from a tiny database on one machine: they show that the
 mechanism works, not how long your restore will take. `recover.py restore-test` measures that on your data.

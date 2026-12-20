@@ -6,10 +6,12 @@ on:
     branches: [main]
     paths:
       - "projects/08-disaster-recovery-autopilot/**"
+      - "projects/02-aws-terraform-platform/ansible/**" # host-rebuild-dev runs these roles
       - ".github/workflows/08-disaster-recovery-autopilot.yml"
   pull_request:
     paths:
       - "projects/08-disaster-recovery-autopilot/**"
+      - "projects/02-aws-terraform-platform/ansible/**" # host-rebuild-dev runs these roles
       - ".github/workflows/08-disaster-recovery-autopilot.yml"
   workflow_dispatch:
 
@@ -63,6 +65,37 @@ jobs:
         with:
           name: postmortem-drafts
           path: ${{ runner.temp }}/postmortems
+          if-no-files-found: warn
+
+  host-drill:
+    name: Lose a whole server and rebuild it (drill)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13"
+      - name: Install drpilot's requirements, Ansible and the pinned collections
+        run: |
+          pip install -r requirements.txt -r ../02-aws-terraform-platform/ansible/requirements.txt
+          ansible-galaxy collection install -r ../02-aws-terraform-platform/ansible/requirements.yml
+      - name: host-rebuild-dev, with a container as the server and a script in place of Terraform
+        run: |
+          set -o pipefail
+          python scripts/host_drill.py --out "$RUNNER_TEMP/host-drill" | tee "$RUNNER_TEMP/host-drill.txt"
+      - name: Show the result in the run summary
+        if: always()
+        run: |
+          { echo '### Host drill'; echo '```'; cat "$RUNNER_TEMP/host-drill.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the postmortem draft
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: host-drill-postmortem
+          path: ${{ runner.temp }}/host-drill
           if-no-files-found: warn
 
   terraform:
