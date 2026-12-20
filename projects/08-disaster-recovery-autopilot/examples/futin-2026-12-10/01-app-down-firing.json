@@ -12,7 +12,7 @@
       "annotations": {
         "summary": "app-down on FutIn production"
       },
-      "startsAt": "2026-12-10T20:20:00.000Z",
+      "startsAt": "2026-12-10T20:20:19.347Z",
       "endsAt": "0001-01-01T00:00:00Z",
       "fingerprint": "futin-production-app-down"
     }

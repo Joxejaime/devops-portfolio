@@ -12,8 +12,8 @@
       "annotations": {
         "summary": "cpu-credits-low on FutIn production"
       },
-      "startsAt": "2026-12-10T20:31:00.000Z",
-      "endsAt": "2026-12-10T21:26:00.000Z",
+      "startsAt": "2026-12-10T20:31:19.901Z",
+      "endsAt": "2026-12-10T21:26:19.902Z",
       "fingerprint": "futin-production-cpu-credits-low"
     }
   ]

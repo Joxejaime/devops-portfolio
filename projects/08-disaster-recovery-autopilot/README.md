@@ -56,7 +56,7 @@ make test-all       # 93 tests incl. real-PostgreSQL integration and all three d
 make check          # validate every playbook
 make drills         # the three drills; drafts land in postmortems/drills/
 make replay         # a sample Alertmanager incident with no playbook: the escalation path
-make replay-futin   # FutIn's three production alarms of 2026-12-10, rebuilt from its postmortem
+make replay-futin   # FutIn's three production alarms of 2026-12-10, with their real times
 ```
 
 ### What the drills print
@@ -150,7 +150,7 @@ is what the RPO check reads.
 | All three drills run end to end against a real PostgreSQL server; their drafts are committed | **AWS:** nothing was applied or stored; the S3 store is tested only against a stand-in `aws` script that checks the commands drpilot issues, not against S3 |
 | Corrupt and poisoned snapshots are skipped; with none left the restore refuses and touches nothing | **`infra-reapply-dev` and `k8s-rollback-crashloop`** run only against stub `terraform`/`kubectl`: argument order, the path into 02/03, and that prod is not matched |
 | `drpilot serve` rejects unauthenticated webhooks and answers bad input with 400 (tests) | **Prometheus and Alertmanager:** CI syntax-checks the alert rules with `promtool check rules`; the Alertmanager snippet is checked structurally by merging it into 04's real file, and neither has run in a live Alertmanager |
-| Alert rules, playbooks and runbooks agree with each other and with 04's rule files (a test) | **Real incidents:** no outage has affected users. Three real alarms from FutIn's production bring-up were [replayed and compared with the hand-written postmortem](postmortems/evaluations/futin-2026-12-10.md); the payloads were rebuilt from it, not exported |
+| Alert rules, playbooks and runbooks agree with each other and with 04's rule files (a test) | **Real incidents:** no outage has affected users. Three real alarms from FutIn's production bring-up were [replayed and compared with the hand-written postmortem](postmortems/evaluations/futin-2026-12-10.md); the times are from CloudWatch's alarm history, the payload format was written for the replay |
 
 **Deployed in a real product and verified every night.** FutIn (private repository) runs this approach, adjusted
 to one server as shell scripts. The nightly job is installed on the live instance by cron (03:15 UTC): it backs up the database, restores each

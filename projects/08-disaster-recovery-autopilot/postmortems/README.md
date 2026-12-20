@@ -10,7 +10,7 @@ confident fiction.
 
 [FutIn, 2026-12-10](evaluations/futin-2026-12-10.md): three real CloudWatch alarms replayed through drpilot, and its drafts compared with
 the postmortem I had written by hand. The times were right, the explanation was missing, and "time to detect 0.0s" was wrong.
-The payloads were rebuilt from that postmortem, and no user was affected that day.
+The alarm times come from CloudWatch's history, the payloads were written for the replay, and no user was affected that day.
 
 ## `drills/`
 

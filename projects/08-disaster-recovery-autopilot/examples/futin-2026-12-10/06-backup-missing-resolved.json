@@ -12,8 +12,8 @@
       "annotations": {
         "summary": "backup-missing on FutIn production"
       },
-      "startsAt": "2026-12-10T20:50:00.000Z",
-      "endsAt": "2026-12-10T23:50:00.000Z",
+      "startsAt": "2026-12-10T20:50:05.435Z",
+      "endsAt": "2026-12-10T23:50:05.341Z",
       "fingerprint": "futin-production-backup-missing"
     }
   ]
