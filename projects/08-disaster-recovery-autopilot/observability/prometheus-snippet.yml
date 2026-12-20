@@ -6,3 +6,15 @@ scrape_configs:
     metrics_path: /metrics
     static_configs:
       - targets: ["orders:8090"]
+
+  # The single-server layout (02's envs/dev-host). Replace project 04's own release-tracker job with this one, so that
+  # its TargetDown rule covers the server. The labels travel with the alert: autoremediate routes it to drpilot, and
+  # platform + environment select the host-rebuild-dev playbook.
+  - job_name: release-tracker
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["app-host.example.com:8080"] # `terraform output url`, without http://
+        labels:
+          environment: dev
+          platform: host
+          autoremediate: "true"

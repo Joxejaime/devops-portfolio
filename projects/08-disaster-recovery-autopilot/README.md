@@ -17,14 +17,15 @@ explicit `TODO (human)` sections, because an automated postmortem that guesses a
 
 <sub>Source: [`03-real-alarm-replay.mmd`](docs/schematics/03-real-alarm-replay.mmd) · [all schematics](docs/schematics/README.md)</sub>
 
-Also drawn: [incident lifecycle](docs/schematics/02-incident-lifecycle.svg) and [delivery pipeline](docs/schematics/04-delivery-pipeline.svg).
+Also drawn: [incident lifecycle](docs/schematics/02-incident-lifecycle.svg), [delivery pipeline](docs/schematics/04-delivery-pipeline.svg) and [rebuilding a lost server](docs/schematics/05-host-rebuild.svg).
 
 ## How it fits with the other projects
 
 | Project | Responsibility | What 08 reuses from it |
 |---|---|---|
-| 02 AWS platform | Terraform for the platform | `infra-reapply-dev` re-applies 02's `envs/dev` with its remote state |
-| 03 Kubernetes GitOps | Deployments and Argo CD | `k8s-rollback-crashloop` rolls back 03's `release-tracker` Deployment |
+| 01 Secure CI/CD | Builds and signs the image | `host-rebuild-dev` puts that same image back, never a rebuilt one |
+| 02 AWS platform | Terraform and Ansible for the platform | `infra-reapply-dev` re-applies 02's `envs/dev` (Fargate); `host-rebuild-dev` runs 02's `envs/dev-host` and then its Ansible roles (one server) |
+| 03 Kubernetes GitOps | Deployments and Argo CD | `k8s-rollback-crashloop` rolls back 03's `release-tracker` Deployment; `host-rebuild-dev` deploys the digest 03 promoted |
 | 04 Observability | **Detects and pages** | its Prometheus and Alertmanager: 08 adds rules and one route, and matches 04's own `TargetDown` and `CrashLooping` |
 | 07 SRE lab | Controlled failure experiments | the idea: 08's drills break a real database the same way, but verify *recovery* |
 | **08 (this)** | **Restore, validate, document** | |
@@ -43,6 +44,7 @@ Alertmanager; it is not a product feature.
 | RTO and RPO declared per playbook and checked in every draft; RPO is measured from the snapshot's own timestamp to the start of the impact | `playbooks/`, `drpilot/render.py` |
 | Scheduled restore test emits Prometheus metrics; failing or stale tests alert, and a failing one triggers a fresh validated snapshot | `recovery/cli.py`, `observability/alert-rules.yml`, `playbooks/backup-refresh.yaml` |
 | Infrastructure and Kubernetes recovery by reusing 02 and 03; prod is deliberately never auto-applied | `playbooks/infra-reapply-dev.yaml`, `playbooks/k8s-rollback-crashloop.yaml` |
+| A lost server rebuilt in one chain: Terraform, Ansible, restore, verification, with every Ansible task in the postmortem | `playbooks/host-rebuild-dev.yaml`, `scripts/ansible_recover.py`, `scripts/host_drill.py` |
 | Snapshot bucket as Terraform: versioned, encrypted, private, TLS-only, and a writer policy that cannot delete | `infra/backup-bucket/` |
 | Alertmanager webhook receiver: bearer-token auth, body limit, idempotent repeat notifications | `drpilot/server.py` |
 | Incident lifecycle: closed only when every alert resolved **and** no recovery is running | `drpilot/engine.py` |
@@ -58,7 +60,7 @@ Python 3.11+. The integration tests and drills also need PostgreSQL 14+ server a
 ```bash
 make install        # pyyaml, psycopg, pytest, ruff
 make test           # fast tests, no PostgreSQL needed
-make test-all       # 93 tests incl. real-PostgreSQL integration and all three drills (about 45 s)
+make test-all       # 101 tests incl. real-PostgreSQL integration and all three drills (about 45 s)
 make check          # validate every playbook
 make drills         # the three drills; drafts land in postmortems/drills/
 make replay         # a sample Alertmanager incident with no playbook: the escalation path
@@ -88,6 +90,28 @@ DRILL PASSED
 "Passed" for the last two means **the tool did the right thing**: it would not restore wrong or rotted data, and the
 draft says exactly why. The drafts are in [`postmortems/drills/`](postmortems/README.md). Timings are from a tiny database
 on one machine; they show the mechanism works, not how long *your* restore takes. `recover.py restore-test` measures that.
+
+### Losing the whole server
+
+![A lost server rebuilt by Terraform, Ansible, a verified restore and checks](docs/schematics/05-host-rebuild.svg)
+
+`scripts/host_drill.py` runs `host-rebuild-dev` against a container that stands in for the server. It sets one up, takes
+orders, makes a snapshot, takes two more orders, removes the server with its disk, and posts the alert. CI does this on every change.
+
+**Result on 2026-12-20**, on my computer ([the draft it wrote](postmortems/drills/20261220-200624-targetdown-74b9.md)): service and data
+back 2 min 12 s after the server was lost, 110 s of it spent installing and deploying. The 5 orders in the snapshot came back, the 2
+written after it did not, and the draft says so through its RPO.
+
+| In this drill | Real | Stands in |
+|---|---|---|
+| Configuration | 02's Ansible roles on an empty Ubuntu 24.04, Docker from its repository | the server is a container, so no swap and no Session Manager |
+| Application | 01's published image at 03's digest, PostgreSQL 16 | |
+| Data | snapshot, scratch restore, row counts, test order | a Docker volume holds the snapshots instead of S3 |
+| Decision | drpilot's engine, probes, RTO and RPO checks, postmortem | the script posts the alert instead of Alertmanager |
+| New server | | a script answers as `terraform` and starts the container |
+
+**What this does not prove:** that it works on AWS, or how long that would take. It needs Docker and
+[02's Ansible requirements](../02-aws-terraform-platform/ansible); the [runbook](docs/runbooks/host-lost.md) has the same steps by hand.
 
 ## Running it for real
 
@@ -141,8 +165,11 @@ is what the RPO check reads.
   simulate a backup job without that check, for the poisoned-backup drill.)
 - **Backups cannot be destroyed by the thing writing them.** The writer policy has no `s3:DeleteObject`; versioning keeps
   overwritten objects. The dump is uploaded before the manifest, so a half-uploaded snapshot is invisible.
-- **Prod infrastructure is never auto-applied.** `infra-reapply-dev` needs `environment: dev`; a prod alert has no
+- **Prod infrastructure is never auto-applied.** `infra-reapply-dev` and `host-rebuild-dev` need `environment: dev`; a prod alert has no
   playbook and escalates, which a test asserts.
+- **A rebuild cannot destroy data.** The restore fills an empty database only. If the server turns out to be alive, its
+  orders are left alone.
+- **Reaching nothing is a failure.** Ansible exits 0 when its inventory is empty; the wrapper turns that into a failed step.
 - **No shell, no label injection, no secrets in argv.** Commands are argv lists; `{label.x}` is substituted only for plain
   names; connection details reach `pg_dump`/`pg_restore` as `PG*` environment variables, never as arguments.
 - **The postmortem waits for the automation**, so it never misses the end of its own story. Repeat notifications are
@@ -152,9 +179,10 @@ is what the RPO check reads.
 
 | Verified (run in the build environment) | Not verified |
 |---|---|
-| 93 tests (92 pass and 1 is skipped in CI, which cannot bind IPv6 loopback): engine, playbooks, renderer, server, publisher, and real-PostgreSQL 16 tests of snapshot, restore, validation, restore-test and the service | **Terraform:** `infra/backup-bucket` had no `fmt`, `validate` or TFLint run in the build environment (no Terraform binary here); CI now runs all three on it (job "Backup bucket module") and passes |
+| 101 tests (100 pass and 1 is skipped in CI, which cannot bind IPv6 loopback): engine, playbooks, renderer, server, publisher, and real-PostgreSQL 16 tests of snapshot, restore, validation, restore-test and the service | **Terraform:** `infra/backup-bucket` had no `fmt`, `validate` or TFLint run in the build environment (no Terraform binary here); CI now runs all three on it (job "Backup bucket module") and passes |
 | All three drills run end to end against a real PostgreSQL server; their drafts are committed | **AWS:** nothing was applied or stored; the S3 store is tested only against a stand-in `aws` script that checks the commands drpilot issues, not against S3 |
 | Corrupt and poisoned snapshots are skipped; with none left the restore refuses and touches nothing | **`infra-reapply-dev` and `k8s-rollback-crashloop`** run only against stub `terraform`/`kubectl`: argument order, the path into 02/03, and that prod is not matched |
+| A whole server lost and rebuilt, with 02's real Ansible roles, on containers (CI job "Lose a whole server and rebuild it") | **`host-rebuild-dev` on AWS:** its Terraform steps run only against a stub, and the Session Manager connection has never been opened |
 | `drpilot serve` rejects unauthenticated webhooks and answers bad input with 400 (tests) | **Prometheus and Alertmanager:** CI syntax-checks the alert rules with `promtool check rules`; the Alertmanager snippet is checked structurally by merging it into 04's real file, and neither has run in a live Alertmanager |
 | Alert rules, playbooks and runbooks agree with each other and with 04's rule files (a test) | **Real incidents:** no outage has affected users. Three real alarms from FutIn's production bring-up were [replayed and compared with the hand-written postmortem](postmortems/evaluations/futin-2026-12-10.md); the times are from CloudWatch's alarm history, the payload format was written for the replay |
 
@@ -184,7 +212,7 @@ bring-up, was written by hand; [how drpilot's drafts compare with it](postmortem
 ## Repository layout
 ```
 drpilot/          responder, playbooks, renderer, webhook server, drill, throwaway PostgreSQL helper
-recovery/         snapshot, restore, validate, restore-test, local and S3 stores   scripts/  recover.py entry point
+recovery/         snapshot, restore, validate, restore-test, local and S3 stores   scripts/  recover.py, ansible_recover.py, host_drill.py
 playbooks/        recovery playbooks (YAML)                demo/           orders service + schema
 observability/    rules and snippets to merge into 04       infra/          backup bucket (Terraform)
 postmortems/      drill drafts, and an evaluation on real alarms   docs/           runbooks, schematics
