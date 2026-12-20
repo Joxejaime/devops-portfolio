@@ -46,6 +46,36 @@ updates:
       # The v6 bump failed this project's CI checks. Move to 6.x as a deliberate migration, not a bot PR.
       - dependency-name: "hashicorp/aws"
         update-types: ["version-update:semver-major"]
+  - package-ecosystem: terraform
+    directory: /projects/02-aws-terraform-platform/envs/dev-host
+    schedule:
+      interval: weekly
+    ignore:
+      # Version ranges like "~> 5.60" -> "~> 6.72" are not seen as majors; AWS provider 6 is a planned migration.
+      - dependency-name: "hashicorp/aws"
+        versions: [">= 6.0.0"]
+      # The v6 bump failed this project's CI checks. Move to 6.x as a deliberate migration, not a bot PR.
+      - dependency-name: "hashicorp/aws"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: terraform
+    directory: /projects/02-aws-terraform-platform/modules/ec2-host
+    schedule:
+      interval: weekly
+    ignore:
+      # Version ranges like "~> 5.60" -> "~> 6.72" are not seen as majors; AWS provider 6 is a planned migration.
+      - dependency-name: "hashicorp/aws"
+        versions: [">= 6.0.0"]
+      # The v6 bump failed this project's CI checks. Move to 6.x as a deliberate migration, not a bot PR.
+      - dependency-name: "hashicorp/aws"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: pip
+    directory: /projects/02-aws-terraform-platform/ansible
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: docker
     directory: /projects/05-ai-reliability-platform
     schedule:
