@@ -34,10 +34,10 @@ architecture and the decisions are public here, and the source is available on r
   UTC), `cpu-credits-low` for 55 minutes (a new server starts with no CPU credits and had not earned 10 yet) and `backup-missing` for 3 hours,
   until verified backups started arriving in S3.
 - **Made it observable.** Two written SLOs, an uptime probe, request counts reported every minute and CloudWatch alarms (20 across dev and production, all OK when I read AWS on
-  2026-12-14), twelve of them error-budget burn alarms. Alarm emails go to several addresses.
+  2026-12-14 and 2026-12-20), twelve of them error-budget burn alarms. Alarm emails go to several addresses.
 - **Made data loss detectable.** Each nightly backup is restored into a scratch database and checked against a SHA-256 and
-  exact row counts before it is uploaded: all 32 nightly backups still in S3 verified on dev (2026-11-13 to 2026-12-14, no night missing; backups are kept 30 days) and
-  4 of 4 on production (2026-12-11 to 2026-12-14).
+  exact row counts before it is uploaded: on 2026-12-20, all 26 nightly backups still in S3 were verified on dev (2026-11-19 to 2026-12-14, when it was paused; backups are kept 30 days) and
+  10 of 10 on production (2026-12-11 to 2026-12-20).
 - **Tested failure on the real server.** On 2026-11-30 I stopped the API on purpose: the alarm fired after 8 min 6 s and the
   site was back about 5 s after the restart. A read-only load test sent about 113,000 requests with 0 errors.
 - **Made dev pause itself when idle (applied 2026-12-14, first pause observed the same day).** After 120 minutes without app requests the dev
@@ -241,7 +241,7 @@ failed task were not exercised, production has no copy of it, and the pipeline d
   on 2026-12-10 (before anyone used it), never for an outage that affected users. It is
   built on an in-region probe because the Route 53 health check's alarm would have to live in us-east-1, which my
   organization's region policy blocks.
-- **Burn-rate alarms firing.** The six alarms are deployed and report `OK` with real traffic behind them, but no error ratio
+- **Burn-rate alarms firing.** The twelve alarms (six per environment) are deployed and report `OK` with real traffic behind them, but no error ratio
   has reached their thresholds.
 - **Sign-in and write load**, and the database and server-loss drills, on the real server. The API-stop drill and a read
   load test ran there; the rest ran on a development PC.
