@@ -27,7 +27,8 @@ runs live on AWS using several of them.
 |---|---|---|
 | **A real product, live on AWS** | FutIn, which I co-founded, runs on one EC2 host with Terraform and is deployed by GitHub Actions through keyless OIDC and SSM (no SSH). Production went live on 2026-12-10 at futin.app with the closed test's accounts copied from dev (every table's count checked) and had 20 accounts and 9 matches on 2026-12-14. The Android app is in Google Play's closed test with 12 testers (since 2026-12-11). Seven days to 2026-12-13, dev and production together: 4,584 requests, 0 server errors, 97.5% under 250 ms (the target is 95%), about 3.5% average CPU, production 100% healthy on a Route 53 check since 2026-12-11, $17.30 of usage in 33 days (about $0.52 a day, about $0.98 with both servers), all covered by AWS credits | [FutIn](showcase/4-fut-in.md) |
 | **A failure drilled on the real server** | On 2026-11-30 I stopped the API on purpose. The `app-down` alarm fired 8 min 6 s later and the site was back about 5 s after I started it, with no data lost. A read-only load test sent about 113,000 requests with 0 errors and a p99 of 25 ms | [Drill results](showcase/4-fut-in.md#the-drill-on-2026-11-30) |
-| **Alerts tested like code** | Burn-rate alerts are generated from one SLO file. CI injects 50% errors into a real Prometheus stack: the alert fires 180 s later and reaches the pager route. The same method runs on FutIn, where twelve burn-rate alarms (six on dev, six on production) are deployed and none has fired; real traffic is still too low | [04](projects/04-observability-slo) |
+| **Alerts tested like code** | Burn-rate alerts are generated from one SLO file. CI injects 50% errors into a real Prometheus stack: the alert fires (after 160 s on 2026-12-20) and reaches the pager route, and the failed request is followed from its log line to its trace. The same method runs on FutIn, where twelve burn-rate alarms (six on dev, six on production) are deployed and none has fired; real traffic is still too low | [04](projects/04-observability-slo) |
+| **Releases rolled back without losing a request** | CI runs Argo CD on a three-zone throwaway cluster: production waits for a person, release B is promoted in 15 s and a `git revert` brings release A back in 11 s. All 579 requests sent meanwhile were answered | [03](projects/03-k8s-gitops#the-production-drill) |
 | **Keyless AWS delivery** | OIDC instead of stored keys, one role per environment, a plan on every push and a manual apply inside a GitHub Environment. Applied to a real AWS account. The first apply and the first deploy each failed on something `validate` cannot see; both fixes are written up | [02](projects/02-aws-terraform-platform) |
 | **Backups that are checked** | Every nightly backup is restored into a scratch database and verified before it is uploaded: on 2026-12-20, all 26 nights still kept on dev (2026-11-19 to 2026-12-14, when it was paused) and 10 of 10 on production since 2026-12-11. A restore drill from the S3 copy passed on the server | [08](projects/08-disaster-recovery-autopilot) |
 | **Real numbers, judged** | FutIn's week of traffic put through 07's error-budget maths: 50% of the latency allowance used, and two gaps found (with so little traffic, production's fast burn alarm could judge only 5% of the time, and no alarm watches latency) | [SLO report](projects/07-sre-reliability-lab/reports/futin-slo-2026-12-07_13.md) |
@@ -47,11 +48,11 @@ Nothing here is claimed unless it has been run. Each component README has its ow
 
 - **[01](projects/01-secure-cicd-pipeline) Secure CI/CD.** Trivy gate caught four fixable HIGH CVEs on its first run; image published by digest with a keyless cosign signature and provenance. *Ran on:* GitHub Actions; gate structure reused in FutIn.
 - **[02](projects/02-aws-terraform-platform) AWS platform.** Keyless OIDC deploy and plan/apply pipeline applied to a real AWS account (adapted, in FutIn); 7 `terraform test` runs. *Ran on:* GitHub Actions; real AWS. *Not yet proven:* The ECS Fargate and multi-AZ layout has never been applied.
-- **[03](projects/03-k8s-gitops) Kubernetes GitOps.** Argo CD sync and self-heal with the published image on a throwaway kind cluster; `cosign verify` of the published image. *Ran on:* GitHub Actions. *Not yet proven:* A persistent cluster.
-- **[04](projects/04-observability-slo) Observability.** A real injected fault fires the burn-rate alert in 180 s and it reaches the pager route; 8 rule scenarios; the SLO method runs on FutIn. *Ran on:* GitHub Actions; FutIn (CloudWatch). *Not yet proven:* No alarm has fired on real traffic; metrics and alerts only, no logs or tracing.
+- **[03](projects/03-k8s-gitops) Kubernetes GitOps.** Argo CD sync and self-heal, and a production promotion and rollback with no request lost, on throwaway kind clusters; `cosign verify` of the published image. *Ran on:* GitHub Actions. *Not yet proven:* A persistent cluster.
+- **[04](projects/04-observability-slo) Observability.** A real injected fault fires the burn-rate alert in under 3 minutes and it reaches the pager route; a failed request is followed from log to trace; 8 rule scenarios; the SLO method runs on FutIn. *Ran on:* GitHub Actions; FutIn (CloudWatch). *Not yet proven:* No alarm has fired on real traffic; the logs and traces run in CI only, not in FutIn.
 - **[05](projects/05-ai-reliability-platform) AI reliability.** With the primary provider failing 100% of calls, 100% of requests were still answered through the fallback and the circuit closed by itself. *Ran on:* GitHub Actions. *Not yet proven:* Providers are mocks; its Terraform has not been applied.
-- **[06](projects/06-self-service-platform) Developer platform.** Scaffold, validate and generated-tests round trip; every policy rule has a mutation test. *Ran on:* GitHub Actions. *Not yet proven:* Its Terraform has not been applied.
-- **[07](projects/07-sre-reliability-lab) SRE lab.** One SLO file drives the rules; 43 tests including live chaos experiments; the game-day method is used on FutIn. *Ran on:* GitHub Actions; method on FutIn. *Not yet proven:* The chaos runner has not run against AWS.
+- **[06](projects/06-self-service-platform) Developer platform.** Scaffold, validate and generated-tests round trip; one generated service per tier built, scanned and run on a throwaway cluster; every policy rule has a mutation test. *Ran on:* GitHub Actions. *Not yet proven:* Its Terraform has not been applied.
+- **[07](projects/07-sre-reliability-lab) SRE lab.** One SLO file drives the rules; 43 tests including live chaos experiments; 15-minute faults whose pages reach Alertmanager in 138 to 159 s; the game-day method is used on FutIn. *Ran on:* GitHub Actions; method on FutIn. *Not yet proven:* The chaos runner has not run against AWS.
 - **[08](projects/08-disaster-recovery-autopilot) DR autopilot.** 93 tests against a real PostgreSQL; three recovery drills with committed postmortem drafts; its backup ideas run on FutIn as shell scripts. *Ran on:* GitHub Actions; FutIn. *Not yet proven:* The `drpilot` service itself is not deployed. No outage has affected users; its drafts were [compared with FutIn's one hand-written postmortem](projects/08-disaster-recovery-autopilot/postmortems/evaluations/futin-2026-12-10.md).
 
 Fuller tables (the checks that ran, what FutIn reuses, CI run counts) are in [Evidence in detail](#evidence-in-detail).
@@ -70,7 +71,7 @@ FutIn (section 4), on one host rather than the multi-AZ layout.
 *The Trivy gate failed its first real run on four fixable HIGH CVEs in the base image — the fix was removing
 the package installers and flattening the runtime so the scanned image is exactly the image that runs.*
 
-`GitHub Actions` `Docker` `Trivy` `cosign` `Terraform` `ECS Fargate` `IAM OIDC` `Kustomize` `Argo CD` `Prometheus`
+`GitHub Actions` `Docker` `Trivy` `cosign` `Terraform` `ECS Fargate` `IAM OIDC` `Kustomize` `Argo CD` `Prometheus` `OpenTelemetry Collector` `Loki` `Tempo`
 → components [01](projects/01-secure-cicd-pipeline) · [02](projects/02-aws-terraform-platform) · [03](projects/03-k8s-gitops) · [04](projects/04-observability-slo)
 
 ## 2 · [Reliability and recovery](showcase/2-reliability-and-recovery.md)
@@ -175,13 +176,13 @@ ran, in GitHub Actions, on the real AWS server or locally. Anything not yet run 
 
 | Component | Checks that have run | Where |
 |---|---|---|
-| [01](projects/01-secure-cicd-pipeline) Secure CI/CD | Lint, 15 unit tests, hadolint, gitleaks, image build, container smoke test, Trivy gate, SBOM, GHCR publish by digest, cosign keyless signature, provenance attestation | GitHub Actions |
+| [01](projects/01-secure-cicd-pipeline) Secure CI/CD | Lint, 21 unit tests, hadolint, gitleaks, image build, container smoke test, Trivy gate, SBOM, GHCR publish by digest, cosign keyless signature, provenance attestation | GitHub Actions |
 | [02](projects/02-aws-terraform-platform) AWS platform | `fmt`, module wiring check, `init` + `validate` for bootstrap/dev/prod, 7 `terraform test` runs on the network module (mocked provider), TFLint, Checkov (21 findings triaged) | GitHub Actions |
-| [03](projects/03-k8s-gitops) Kubernetes GitOps | `kustomize build`, strict kubeconform validation, policy checks on both overlays, 15 policy tests, Argo CD sync and self-heal with the real image on a kind cluster, `cosign verify` of the published image | GitHub Actions |
-| [04](projects/04-observability-slo) Observability | Drift check, promtool config and rule checks, 8 alert-rule scenarios, amtool, compose validation; a live stack where an injected fault fires `AvailabilityFastBurn` and the alert reaches the pager route (CI job `stack_drill.py`; one earlier run recorded in `docs/evidence/e2e-run.md`) | GitHub Actions |
+| [03](projects/03-k8s-gitops) Kubernetes GitOps | `kustomize build`, strict kubeconform validation, policy checks on both overlays, 15 policy tests, Argo CD sync and self-heal with the real image on a kind cluster, production sync, promotion and rollback on a three-zone kind cluster, `cosign verify` of the published image | GitHub Actions |
+| [04](projects/04-observability-slo) Observability | Drift check, promtool config and rule checks, 8 alert-rule scenarios, amtool, compose validation; a live stack where an injected fault fires `AvailabilityFastBurn` and the alert reaches the pager route, with the failed request followed from Loki to Tempo (CI job `stack_drill.py`; one earlier run recorded in `docs/evidence/e2e-run.md`) | GitHub Actions |
 | [05](projects/05-ai-reliability-platform) AI reliability | 46 unit and end-to-end tests, image build and scan, Terraform checks; a compose-stack drill in which the primary provider's outage opens the circuit and fires the alert (the first drill ran locally and its evidence is committed) | GitHub Actions |
-| [06](projects/06-self-service-platform) Developer platform | 32 tests, scaffold → validate → generated-tests round trip, Terraform checks | GitHub Actions |
-| [07](projects/07-sre-reliability-lab) SRE lab | Lint, SLO validation, 43 tests including live chaos experiments, promtool rule checks | GitHub Actions |
+| [06](projects/06-self-service-platform) Developer platform | 33 tests, scaffold → validate → generated-tests round trip, generated services built, scanned and run on a kind cluster, Terraform checks | GitHub Actions |
+| [07](projects/07-sre-reliability-lab) SRE lab | Lint, SLO validation, 43 tests including live chaos experiments, promtool rule checks, two 15-minute faults that fire real alerts | GitHub Actions |
 | [08](projects/08-disaster-recovery-autopilot) DR autopilot | Lint, playbook validation, 93 pytest tests (92 pass and 1 is skipped on GitHub's runners, which cannot bind IPv6 loopback) against a real PostgreSQL 16 server, three recovery drills with their postmortem drafts committed | GitHub Actions |
 
 ### Running live in FutIn
@@ -253,7 +254,7 @@ scripts. 05's and 06's Terraform is next, planned for FutIn once it reaches 5,00
 
 ### Not proven anywhere yet in these eight components
 
-An Argo CD sync on a persistent cluster (a sync, self-heal and a running pod on a throwaway kind cluster run in CI). 03's
+An Argo CD sync on a persistent cluster (dev sync and self-heal, and a production promotion and rollback, run in CI on throwaway kind clusters). 03's
 manual `promote` job now runs end to end: on 2026-12-20 it verified the signature, pinned the digest and opened its own pull
 request, [#141](https://github.com/Joxejaime/devops-portfolio/pull/141), merged the same day after its checks passed. Signing is proven (the `publish`
 job of 01 passes on `main`), and so is verification: 03's `verify-published-image` job runs `cosign verify` against the
@@ -280,7 +281,7 @@ devops-portfolio/
 │   ├── 01-secure-cicd-pipeline/        release-tracker service, Dockerfile, scan, SBOM, signing
 │   ├── 02-aws-terraform-platform/      Terraform modules (network, ECS service), dev/prod, OIDC
 │   ├── 03-k8s-gitops/                  Kustomize overlays, Argo CD apps, policy checker
-│   ├── 04-observability-slo/           burn-rate rules, Alertmanager, Grafana, runbooks, game day
+│   ├── 04-observability-slo/           burn-rate rules, Alertmanager, Grafana, Loki, Tempo, runbooks
 │   ├── 05-ai-reliability-platform/     gateway, resilience patterns, k8s, terraform, drill report
 │   ├── 06-self-service-platform/       platformctl, policies, terraform module, catalog
 │   ├── 07-sre-reliability-lab/         slogen, chaos runner, demo service, game days

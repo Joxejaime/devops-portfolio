@@ -28,7 +28,7 @@ RUN groupadd --gid 10001 app \
               /usr/local/bin/pip*
 
 WORKDIR /app
-COPY --chown=app:app app/server.py ./server.py
+COPY --chown=app:app app/server.py app/tracing.py ./
 
 # ---- Stage 2: flatten into ONE fresh layer ------------------------------------------------
 # Deleting files in a later layer only hides them: the base layer still contains them, and scanners

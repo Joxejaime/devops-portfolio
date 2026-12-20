@@ -1,0 +1,29 @@
+%% title: From an alert to a trace
+%% headline: From a page to the request that failed
+%% takeaway: Metrics say something is wrong. Logs say which request. The trace says where.
+%% legend: entry=Caller,app=Service,guard=Collector,data=Stores,obs=Metrics and dashboard,ok=Result
+%% caption: docker-compose.yml, otel/collector.yaml and scripts/stack_drill.py. The load generator and the service share one trace per request; the service puts the same trace and span ids in its JSON log line. The collector sends logs to Loki and spans to Tempo, and the CI drill follows a failed request from its log line to its trace through Grafana.
+flowchart TB
+    lg["Load generator<br/>starts the trace"] -- "traceparent header" --> app["release-tracker<br/>JSON log line with the same ids"]
+    app --> prom["Prometheus<br/>burn-rate alert"]
+    lg -- spans --> col["OpenTelemetry Collector"]
+    app -- "spans and logs" --> col
+    col -- logs --> loki[("Loki")]
+    col -- spans --> tempo[("Tempo")]
+    prom --> graf["Grafana<br/>alert, log lines, trace"]
+    loki --> graf
+    tempo --> graf
+    graf --> res["CI drill: log line and trace<br/>carry the same span id"]
+
+    classDef entry fill:#EEF2FF,stroke:#6366F1,stroke-width:2.5px,color:#1E1B4B
+    classDef app fill:#E6F0FF,stroke:#2563EB,stroke-width:2.5px,color:#0B2A5B
+    classDef guard fill:#E3F8F3,stroke:#0D9488,stroke-width:2.5px,color:#053F3A
+    classDef data fill:#FFF4D6,stroke:#D97706,stroke-width:2.5px,color:#4D2B00
+    classDef obs fill:#F0EAFF,stroke:#7C3AED,stroke-width:2.5px,color:#2E1065
+    classDef ok fill:#E2F8E8,stroke:#16A34A,stroke-width:2.5px,color:#06361A
+    class lg entry
+    class app app
+    class col guard
+    class loki,tempo data
+    class prom,graf obs
+    class res ok

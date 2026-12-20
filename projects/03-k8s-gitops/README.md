@@ -32,7 +32,7 @@ scripts/policy_check.py  executable guardrails; scripts/test_policy_check.py pro
 - **Transport and provenance:** the Ingress terminates TLS and redirects HTTP (the policy checker fails a host with
   no `spec.tls` entry). The promote workflow runs `cosign verify` against the publish workflow's identity before it
   opens a pull request, and records the image **digest** in the overlay, not just the tag. Run once on `main`
-  (see the table below); a cluster with a TLS secret or cert-manager is still not exercised.
+  (see the table below). CI serves the prod host over TLS with a certificate made for the run; cert-manager is not used.
 - **GitOps controls:** AppProject limits repos, namespaces and cluster-scoped kinds; dev auto-syncs and
   self-heals; prod requires an explicit sync after a reviewed merge; HPA-owned replicas are ignored in diffs.
 - **Policy as code with tests:** `policy_check.py` enforces the rules above on the *rendered* manifests,
@@ -61,12 +61,30 @@ Image names and repository URLs already point at `Joxejaime/devops-portfolio`; c
 | Argo CD sync on a throwaway kind cluster (CI job "Argo CD sync on a kind cluster") | **Run on GitHub: pass.** CI installs Argo CD v2.14.2 on Kubernetes 1.31, registers the `release-tracker` project and the dev application at the commit under test, waits for `Synced`, checks that all 9 resources exist, then deletes the default-deny NetworkPolicy and requires Argo CD to recreate it (self-heal). The result is written to the job summary. |
 | Pods and metrics in that cluster | **Run on GitHub: pass.** The job builds the real application image from project 01 under the overlay's tag (or pulls the pinned digest once the overlay has one), loads it into the cluster, installs metrics-server, and requires the Deployment to roll out, every workload resource Argo CD manages to be Healthy and the HPA to read CPU (2% in the run). |
 | `cosign verify` of the published image (CI job "Verify the signature of the published image") | **Run on GitHub: pass.** It finds the newest successful publish run of workflow 01 on `main`, verifies `ghcr.io/joxejaime/release-tracker:sha-<commit>` against that workflow's keyless identity, and prints the image digest to the job summary. |
-| Not run | The prod application (manual sync), an ingress controller (the Ingress stays `Progressing` because Argo CD waits for a load balancer address that this cluster never gives it), and a persistent cluster that people can reach. |
+| **Production sync, promotion and rollback** on a three-zone kind cluster (CI job "Production sync, promotion and rollback on kind", `scripts/prod_drill.sh`) | **Run on GitHub: pass** on 2026-12-20 ([run](https://github.com/Joxejaime/devops-portfolio/actions/runs/50598748700)), with the published images pinned by digest and ingress-nginx in front. See the next section. |
+| Not run | A persistent cluster that people can reach, a real certificate issuer, and the HPA under load. |
+
+## The production drill
+The job gives Argo CD a private copy of this repository, so it can merge and revert without touching the real one, and then
+does what a person would do. Measured on 2026-12-20:
+
+| Step | Result |
+|---|---|
+| Register the prod application | Stays `OutOfSync` and deploys nothing by itself |
+| A person syncs release A | Synced and Healthy in 19 s: pods in 3 zones, TLS verified, HTTP redirected (308) |
+| Another namespace calls the pods directly | Blocked by the default-deny NetworkPolicy |
+| Merge release B | Nothing changes until the sync; then B serves every request after 15 s |
+| `git revert`, then sync | Release A serves every request again after 11 s |
+| Requests sent during promotion and rollback | 579, and all 579 answered with 200 |
+
+**What this does not prove:** the cluster lives for a few minutes on one machine, its three zones are labels, and the requests
+come one after another from a single client. Both images were pulled onto the nodes beforehand, so the times leave
+out the download. Writing the drill also showed a gap in the manifests: the Ingress forwards every path, `/metrics` included.
 
 ## What the cluster run caught
 The first CI run never left `Unknown`: Argo CD compared the Deployment and failed with `.status.terminatingReplicas: field not declared in schema`. The runner's default kind node reports status fields that Argo CD 2.14's bundled schema does not know. The sync itself had worked ("successfully synced (all tasks run)"), but the comparison could not finish. The fix was pinning the cluster to Kubernetes 1.31, the version the manifests are already validated against, and the comment in the workflow says why.
 
 ## Next improvements
-Sealed Secrets or External Secrets for config; Argo CD ApplicationSet to generate environments; Argo
+Keep `/metrics` off the public Ingress; Sealed Secrets or External Secrets for config; Argo CD ApplicationSet to generate environments; Argo
 Rollouts for canary/blue-green; Kyverno or Gatekeeper to enforce the same policy in-cluster; ServiceMonitor
 for the Prometheus Operator (the pod annotations assume annotation-based discovery).

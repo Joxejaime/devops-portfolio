@@ -93,6 +93,18 @@ The latency fault produced zero errors, so an availability-only alert would have
 burned. The log also records the runner's own flaws that were found and fixed (an untested blast-radius claim,
 a "recovery time" that was really the window length) and the follow-ups still open.
 
+## Evidence: the alerts, for real
+
+The same two faults, held for 15 minutes on 2026-12-20 with Prometheus and Alertmanager running:
+
+| Fault | Page in Alertmanager | Ticket, suppressed by the page | Page resolved after the fault ended | Report |
+|---|---|---|---|---|
+| 30% errors on checkout | 159 s | 939 s | 309 s | [errors](game-days/alerts-checkout-errors.md) |
+| +400 ms on checkout | 138 s | 917 s | 287 s | [latency](game-days/alerts-checkout-latency.md) |
+
+**What this does not prove:** that production would page this fast. Prometheus had two minutes of history, so its one-hour window
+filled with errors quickly. With an hour of healthy traffic behind it, the simulator puts these pages at 3 and 9 minutes.
+
 ## Evidence: a week of real traffic
 
 [SLO report, 2026-12-07 to 2026-12-13](reports/futin-slo-2026-12-07_13.md): FutIn's 4,584 requests put through this project's
@@ -109,10 +121,11 @@ get slow.
 
 | Verified (run in the build environment) | Not verified (needs a run) |
 |---|---|
-| All 43 tests pass, including live chaos experiments against the demo service; CI syntax-checks the generated rules with `promtool check rules` | Prometheus *evaluating* those rules against real series: `promtool` proves they parse, not that they fire correctly |
-| Generated rules file is reproducible from the SLO file (`--check`) | Alerts **firing** in Alertmanager: the 20 s experiments are far too short; the runner projects alert behaviour with the simulator instead |
-| Simulator and budget maths covered by tests and exercised from the CLI | `docker compose up` (no Docker daemon was available); only `docker compose config` was run |
-| Config checks: rule file structure, dashboard JSON, compose file | Grafana rendering with real data |
+| All 43 tests pass, including live chaos experiments against the demo service; CI syntax-checks the generated rules with `promtool check rules` | The 1-day and 3-day windows with days of data in them: Prometheus starts empty in CI |
+| Generated rules file is reproducible from the SLO file (`--check`) | A person being paged: the pager and ticket receivers are placeholders |
+| **Alerts firing for real** (CI job "Alerts fire for real", 2026-12-20, [run](https://github.com/Joxejaime/devops-portfolio/actions/runs/50596670566)): both faults held for 15 minutes, each page reached Alertmanager on the pager route, suppressed its ticket and resolved; nothing fired for the other SLO | The same on AWS, or on traffic that people generate |
+| Simulator and budget maths covered by tests and exercised from the CLI | |
+| Config checks: rule file structure, dashboard JSON, compose file; the service, load generator, Prometheus and Alertmanager run from that compose file in CI | Grafana rendering with real data |
 
 **Running live in a real product.** The game-day method (hypothesis, injection, observation, verdict, follow-ups) is
 how FutIn's reliability work is done and recorded: two game days covering container crashes, a memory runaway,
@@ -124,8 +137,7 @@ the chaos runner from this project was not used there. The simulator and budget 
 request counts (the report above), not on the server.
 
 ## Limitations and next steps
-One service, two fault types, single runs on one machine, and no real traffic mix in the experiments. Next: a 15-minute run with
-Prometheus up to watch a page arrive in Alertmanager, a downstream-dependency timeout scenario, a saturation scenario,
+One service, two fault types, single runs on one machine, and no real traffic mix in the experiments. Next: a downstream-dependency timeout scenario, a saturation scenario,
 and a real postmortem once there is a real incident (`postmortems/` deliberately contains only a template: it would
 be dishonest to invent incidents).
 

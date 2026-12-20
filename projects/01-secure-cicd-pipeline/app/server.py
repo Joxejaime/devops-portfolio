@@ -2,7 +2,7 @@
 
 It records deployments (who shipped what, where) and exposes the operational
 surface a real service needs: liveness/readiness probes, Prometheus metrics,
-structured JSON logs and graceful shutdown.
+structured JSON logs, optional distributed tracing and graceful shutdown.
 
 It is intentionally stdlib-only: nothing to pin, nothing to patch, and a very
 small attack surface for the container image. The same service is reused by the
@@ -22,10 +22,13 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+import tracing
+
 VERSION = os.environ.get("APP_VERSION", "dev")
 MAX_BODY_BYTES = 8 * 1024
 MAX_RECORDS = 1000
 ENVIRONMENTS = {"dev", "staging", "prod"}
+PROBE_ROUTES = ("/healthz", "/readyz", "/metrics")  # neither logged nor traced
 LATENCY_BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0)
 
 
@@ -115,6 +118,7 @@ class State:
         self.deployments: list[dict] = []
         self.ready = True
         self.metrics = Metrics()
+        self.tracer = tracing.Tracer.from_env("release-tracker")
         # Fault injection for observability demos. Off unless explicitly enabled.
         self.chaos_enabled = os.environ.get("ENABLE_CHAOS", "false").lower() == "true"
 
@@ -155,12 +159,24 @@ def make_handler(state: State) -> type[BaseHTTPRequestHandler]:
             self.wfile.write(body)
             elapsed = time.perf_counter() - started
             state.metrics.observe(self.command, route, status, elapsed)
-            if route not in ("/healthz", "/readyz", "/metrics"):
+            if route not in PROBE_ROUTES:
+                span = self._span
+                span.name = f"{self.command} {route}"
+                span.error = status >= 500
+                span.attributes = {
+                    "http.request.method": self.command,
+                    "http.route": route,
+                    "http.response.status_code": status,
+                    "request_id": self._request_id,
+                }
+                span.end()
                 log.info(
                     "request",
                     extra={
                         "fields": {
                             "request_id": self._request_id,
+                            "trace_id": span.trace_id,
+                            "span_id": span.span_id,
                             "method": self.command,
                             "route": route,
                             "status": status,
@@ -176,6 +192,9 @@ def make_handler(state: State) -> type[BaseHTTPRequestHandler]:
         def _dispatch(self) -> None:
             started = time.perf_counter()
             self._request_id = self.headers.get("X-Request-Id") or uuid.uuid4().hex[:16]
+            self._span = state.tracer.start(
+                self.command, tracing.SERVER, tracing.parse_traceparent(self.headers.get("traceparent"))
+            )
             parsed = urlparse(self.path)
             path = parsed.path
             query = parse_qs(parsed.query)
@@ -220,10 +239,12 @@ def make_handler(state: State) -> type[BaseHTTPRequestHandler]:
                 return self._json(422, {"error": error}, route, started)
             record["id"] = uuid.uuid4().hex[:12]
             record["recorded_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            child = state.tracer.start("store deployment", parent=self._span.context)
             with state.lock:
                 state.deployments.append(record)
                 del state.deployments[:-MAX_RECORDS]
                 state.metrics.deployments_recorded += 1
+            child.end()
             return self._json(201, record, route, started)
 
         def _simulate(self, query: dict[str, list[str]], started: float) -> None:
@@ -239,7 +260,9 @@ def make_handler(state: State) -> type[BaseHTTPRequestHandler]:
             if status not in (200, 400, 500, 502, 503):
                 return self._json(400, {"error": "unsupported status"}, route, started)
             if delay_ms > 0:
+                child = state.tracer.start("simulated slow dependency", parent=self._span.context)
                 time.sleep(delay_ms / 1000)
+                child.end()
             return self._json(status, {"simulated": True, "status": status}, route, started)
 
         def do_GET(self) -> None:

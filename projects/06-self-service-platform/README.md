@@ -89,7 +89,7 @@ writes the module call; see [`infra/services/`](infra/services) for two generate
 ## Quality
 
 ```bash
-make test       # 32 tests: scaffold, policy rules (table-driven), CLI exit codes, catalog, env generation
+make test       # 33 tests: scaffold, policy rules (table-driven), CLI exit codes, catalog, env generation
 make lint
 make demo       # scaffold -> validate -> run the generated service's own tests
 ```
@@ -102,9 +102,17 @@ exactly that finding.
 
 | Verified (run in the build environment) | Not verified |
 |---|---|
-| All 32 tests, lint, scaffold -> validate -> generated tests round trip; CI also runs `terraform validate` on the module and the generated environments | `terraform apply`: Terraform runs on AWS through FutIn (02's modules, adjusted); this module is planned for FutIn once it reaches 5,000 users |
-| Example outputs in `docs/examples/` are real tool output | Generated Dockerfile build and Kubernetes manifests not applied to a cluster |
+| All 33 tests, lint, scaffold -> validate -> generated tests round trip; CI also runs `terraform validate` on the module and the generated environments | `terraform apply`: Terraform runs on AWS through FutIn (02's modules, adjusted); this module is planned for FutIn once it reaches 5,000 users |
+| Example outputs in `docs/examples/` are real tool output | The generated GitHub Actions pipeline has not run in a repository of its own; a test checks that it names only pinned actions |
+| **One generated service per tier, running on a cluster** (CI job "Generated services run on a cluster", 2026-12-20, [run](https://github.com/Joxejaime/devops-portfolio/actions/runs/50596670610)): the image builds with 0 fixable HIGH or CRITICAL findings, the manifests are applied unedited to a namespace that enforces Pod Security `restricted`, the service answers through its Service, and for the critical and standard tiers the disruption budget allows one eviction and refuses the second | A cluster that outlives the CI job, real traffic, or the generated Ingress |
 | | Registry defaults to `ghcr.io/joxejaime` and the example repositories are under `Joxejaime/`, so the defaults only fit a personal account. Generated `CODEOWNERS` names `@Joxejaime`, because GitHub team handles (`@org/team`) only exist in an organization; inside one, scaffold with `--code-owner @<org>/<team>` |
+
+### What running it caught
+Until 2026-12-20 the generated services had been checked but never run. Writing the cluster drill turned up two problems that
+every check had missed. The generated pipeline named a version of the Trivy action that does not exist, so it would have
+failed on its first push. And the base image carried 5 fixable HIGH or CRITICAL findings, so its own scan would have refused it.
+The template now pins every action to a commit, and its Dockerfile upgrades the system packages and removes the package
+installers, as project 01 does.
 
 ## Scope and next steps
 Python services only (the template layer is built for adding languages); `validate` is a focused rule set,

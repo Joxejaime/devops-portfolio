@@ -1,0 +1,16 @@
+# Throwaway cluster for scripts/prod_drill.sh: three workers in three "zones", because the production overlay
+# refuses to schedule replicas that do not spread across zones, and an ingress node reachable from the host.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    labels: { ingress-ready: "true" }
+    extraPortMappings:
+      - { containerPort: 80, hostPort: 80, listenAddress: 127.0.0.1 }
+      - { containerPort: 443, hostPort: 443, listenAddress: 127.0.0.1 }
+  - role: worker
+    labels: { topology.kubernetes.io/zone: zone-a }
+  - role: worker
+    labels: { topology.kubernetes.io/zone: zone-b }
+  - role: worker
+    labels: { topology.kubernetes.io/zone: zone-c }

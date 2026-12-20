@@ -2,17 +2,18 @@
 
 Metrics, dashboards and alerting for the service, built around two service level objectives and
 **multi-window, multi-burn-rate alerts**. The alert rules are generated from a single definition and
-covered by unit tests that replay synthetic traffic. It covers metrics and alerts; logs and tracing are not part of it.
+covered by unit tests that replay synthetic traffic. Since 2026-12-20 it also covers logs and
+traces, so a page leads to the failing request.
 
 ## What has run, and what has not
 
 | Part | Status |
 |---|---|
-| A real fault against a live stack | **Runs in CI on every change.** CI builds the Compose stack, injects 50% errors, `AvailabilityFastBurn` fires in Prometheus 180 s later and reaches the Alertmanager pager route in the webhook sink after 190 s |
+| A real fault against a live stack | **Runs in CI on every change.** CI builds the Compose stack, injects 50% errors, `AvailabilityFastBurn` fires in Prometheus and reaches the Alertmanager pager route in the webhook sink: after 160 s and 170 s on 2026-12-20, 180 s and 190 s in an earlier run |
 | Alert rules | Generated from one file with a drift check, and 8 `promtool test rules` scenarios replay synthetic traffic |
 | The SLO method on a real product | **Running in FutIn** (private repository), with CloudWatch instead of Prometheus: since 2026-11-30 its request counts are sent every minute and six burn-rate alarms watch them on each of its two environments, dev and production (twelve in all). They are deployed and evaluating, and have not fired: the week to 2026-12-13 had 4,584 requests across both, 0 server errors and 97.5% under 250 ms, too little traffic to test them |
 | Alertmanager inhibition (a page suppresses duplicate tickets) | Configured and validated with `amtool`; its behaviour is not tested |
-| Logs, tracing | Not covered |
+| Logs and traces | **Run in CI on 2026-12-20** ([run](https://github.com/Joxejaime/devops-portfolio/actions/runs/50596670562)). During the same fault, a failed request is found in Loki by its status, and the trace id in that log line opens its trace in Tempo: the caller and the service, the service's span marked as an error, with the same span id as the log line. FutIn does not use this part |
 
 ![Observability stack](docs/schematics/04a-observability-stack.svg)
 
@@ -29,6 +30,11 @@ covered by unit tests that replay synthetic traffic. It covers metrics and alert
 <sub>Source: [`04c-alert-lifecycle.mmd`](docs/schematics/04c-alert-lifecycle.mmd) · [all schematics](docs/schematics/README.md)</sub>
 
 
+![From a page to the request that failed](docs/schematics/04d-alert-to-trace.svg)
+
+<sub>Source: [`04d-alert-to-trace.mmd`](docs/schematics/04d-alert-to-trace.mmd) · [all schematics](docs/schematics/README.md)</sub>
+
+
 ## What it demonstrates
 - **SLIs/SLOs and error budgets** with a written policy (`docs/slo.md`): 99.5% availability and 95% of
   requests under 250 ms.
@@ -39,12 +45,15 @@ covered by unit tests that replay synthetic traffic. It covers metrics and alert
   Writing these tests found a real bug (the error ratio vanished before the first 5xx), now fixed.
 - **Alert routing:** pages vs tickets, grouping, and inhibition so a page suppresses duplicate tickets.
 - **Runbooks linked from every alert**, a postmortem template, and a game-day guide to produce your own evidence.
+- **Logs joined to traces:** the service puts the trace and span ids in every request's log line. An OpenTelemetry
+  Collector sends logs to Loki and spans to Tempo, and Grafana links one to the other. The Docker log driver delivers
+  the logs, so no container needs the Docker socket.
 - **Dashboard as code** (`grafana/build_dashboard.py`) with a staleness check, provisioned automatically.
 - **The same on AWS:** a CloudWatch dashboard written in Terraform for the live product, see [`docs/cloudwatch-dashboard.md`](docs/cloudwatch-dashboard.md).
 
 ## Run it
 ```bash
-make up                  # app + Prometheus + Alertmanager + Grafana + webhook sink + load
+make up                  # app, load, Prometheus, Alertmanager, webhook sink, Collector, Loki, Tempo, Grafana
 make outage              # inject 50% errors  -> watch AvailabilityFastBurn fire
 make healthy             # recover            -> alert resolves
 make check test-rules    # offline checks (needs promtool and amtool)
@@ -61,9 +70,14 @@ Full walkthrough: [`docs/game-day.md`](docs/game-day.md).
 | `docker compose config` | Run: pass (also in GitHub Actions) |
 | GitHub Actions on the pull request: generated files up to date, `promtool` config/rules checks, rule unit tests, `amtool`, compose validation | **Run on GitHub: pass.** |
 | **End-to-end:** real Prometheus and Alertmanager binaries scraping the real app with injected 500s, alert fired and delivered to a webhook | Run once in the build environment, see `docs/evidence/e2e-run.md` |
-| The Docker Compose stack, the Grafana dashboard and a live burn-rate alert (CI job "Compose stack, Grafana dashboard and a live alert", `scripts/stack_drill.py`) | **Run on GitHub: pass.** CI builds the stack, checks Prometheus scrapes the app, checks Grafana provisioned the dashboard and that all 7 panels' queries run through Grafana (the panels that should have data do), confirms nothing fires while healthy, then switches the load generator to 50% errors. `AvailabilityFastBurn` fired in Prometheus 180 s later, reached the Alertmanager pager route in the webhook sink after 190 s, and showed on the dashboard's "Firing alerts" panel. |
+| The Docker Compose stack, the Grafana dashboard and a live burn-rate alert (CI job "Compose stack, live alert, logs and traces", `scripts/stack_drill.py`) | **Run on GitHub: pass.** CI builds the stack, checks Prometheus scrapes the app, checks Grafana provisioned the dashboard and that all 8 panels' queries run through Grafana (the panels that should have data do), confirms nothing fires while healthy, then switches the load generator to 50% errors. `AvailabilityFastBurn` fired in Prometheus 160 s later, reached the Alertmanager pager route in the webhook sink after 170 s, and showed on the dashboard's "Firing alerts" panel (2026-12-20). |
+| A failed request followed from its log line to its trace (same CI job) | **Run on GitHub: pass** on 2026-12-20. The drill reads Loki and Tempo through Grafana, the way a person would, and fails if the two disagree on the request. |
 | Running live in a real product (FutIn, private repository) | **Running, adapted to CloudWatch.** Two written SLOs, an error-budget policy and a route-labelled `/metrics` endpoint, checked in CI at the edge. Since 2026-11-30 the request counts reach CloudWatch every minute and four window alarms plus two composite alarms watch the error ratio (7.2% over 1 hour and 5 minutes, 3% over 6 hours and 30 minutes). All six on each environment report `OK` with real traffic behind them (4,584 requests in the week to 2026-12-13); none has fired. The PromQL has not been run against a live Prometheus there. |
 
 ## Next improvements
-Long-term storage for a true 30-day budget panel; an external synthetic probe; tracing (OpenTelemetry);
-Slack/PagerDuty receivers using file-based secrets; per-route SLOs; log aggregation (Loki).
+Long-term storage for a true 30-day budget panel; an external synthetic probe;
+Slack/PagerDuty receivers using file-based secrets; per-route SLOs; trace sampling and log retention limits, which a lab
+that runs for minutes does not need.
+
+**What the logs and traces do not prove:** the traffic is a load generator, there is one service behind it, and the exporter
+in `release-tracker` is about 130 lines written for this service, not the OpenTelemetry SDK.

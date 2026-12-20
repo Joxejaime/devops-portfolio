@@ -64,5 +64,6 @@ restore drill from the S3 copy has passed on the server. Read on 2026-12-14: all
 
 ## Not proven
 
-CI syntax-checks 07's and 08's alert rules with `promtool check rules`, which proves they parse — not that
-they fire correctly. No Prometheus has evaluated them against real series.
+CI syntax-checks 08's alert rules with `promtool check rules`, which proves they parse, not that they fire correctly. 07's
+rules do fire: since 2026-12-20 CI holds each fault for 15 minutes, and the pages reached Alertmanager after 159 s (errors) and
+138 s (latency). That Prometheus had two minutes of history, so production would be slower, and the pager is a placeholder.

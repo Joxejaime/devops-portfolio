@@ -33,7 +33,7 @@ provision the platform, deploy it with GitOps, then observe it against SLOs.
 | 01 | [Secure CI/CD pipeline](../01-secure-cicd-pipeline) | GitHub Actions, Docker hardening, Trivy, SBOM, cosign, provenance |
 | 02 | [AWS platform with Terraform](../02-aws-terraform-platform) | IaC modules, VPC, ECS Fargate, ALB, autoscaling, OIDC, remote state |
 | 03 | [Kubernetes and GitOps](../03-k8s-gitops) | Kustomize, Argo CD, Pod Security, NetworkPolicy, HPA/PDB, policy-as-code |
-| 04 | [Observability and SLOs](../04-observability-slo) | Prometheus, Alertmanager, Grafana, burn-rate alerts, runbooks, game day |
+| 04 | [Observability and SLOs](../04-observability-slo) | Prometheus, Alertmanager, Grafana, burn-rate alerts, logs and traces (OpenTelemetry Collector, Loki, Tempo), runbooks, game day |
 
 These four share one small service (`release-tracker`, built in project 01). Projects 02 to 04 use its image
 or its `/metrics` endpoint, so unlike the rest of the repository they are meant to be read together.
@@ -69,7 +69,7 @@ restore practices and 04's SLO method (request counts and twelve burn-rate alarm
 On 2026-11-30 an outage drill and a read load test also ran on that server. 05's and 06's Terraform is planned for FutIn
 once it reaches 5,000 users.
 
-**Still unproven anywhere:** an Argo CD sync on a persistent cluster (CI now syncs the dev application on a throwaway kind cluster),
+**Still unproven anywhere:** an Argo CD sync on a persistent cluster (CI syncs dev, and promotes and rolls back production, on throwaway kind clusters),
 while 03's manual `promote` job ran end to end on 2026-12-20 and opened its own pull request ([#141](https://github.com/Joxejaime/devops-portfolio/pull/141)).
 Anything marked "Not run" in a project table has not been executed.
 
