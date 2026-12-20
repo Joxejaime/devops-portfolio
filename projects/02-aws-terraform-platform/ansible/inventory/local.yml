@@ -1,0 +1,13 @@
+# Runs the playbook on the server it configures. Start it there with SSM Run Command, so no SSH, no transfer
+# bucket and no extra IAM permission are needed. Ansible and the collections in requirements.yml must be on the server.
+#
+#   aws ssm send-command --document-name AWS-RunShellScript --targets Key=tag:Name,Values=release-tracker-dev-host \
+#     --parameters 'commands=["cd /opt/recovery-runbook/ansible && ansible-playbook -i inventory/local.yml recover.yml"]'
+#
+# BACKUP_STORE is read from the environment, as in aws_ec2.yml.
+app_host:
+  hosts:
+    localhost:
+      ansible_connection: local
+      ansible_python_interpreter: /usr/bin/python3
+      app_backup_store: "{{ lookup('env', 'BACKUP_STORE') }}"
