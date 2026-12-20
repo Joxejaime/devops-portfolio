@@ -47,7 +47,7 @@ Nothing here is claimed unless it has been run. Each component README has its ow
 
 - **[01](projects/01-secure-cicd-pipeline) Secure CI/CD.** Trivy gate caught four fixable HIGH CVEs on its first run; image published by digest with a keyless cosign signature and provenance. *Ran on:* GitHub Actions; gate structure reused in FutIn.
 - **[02](projects/02-aws-terraform-platform) AWS platform.** Keyless OIDC deploy and plan/apply pipeline applied to a real AWS account (adapted, in FutIn); 7 `terraform test` runs. *Ran on:* GitHub Actions; real AWS. *Not yet proven:* The ECS Fargate and multi-AZ layout has never been applied.
-- **[03](projects/03-k8s-gitops) Kubernetes GitOps.** Argo CD sync and self-heal with the published image on a throwaway kind cluster; `cosign verify` of the published image. *Ran on:* GitHub Actions. *Not yet proven:* A persistent cluster; the `promote` job end to end (its last step is blocked by a repository setting).
+- **[03](projects/03-k8s-gitops) Kubernetes GitOps.** Argo CD sync and self-heal with the published image on a throwaway kind cluster; `cosign verify` of the published image. *Ran on:* GitHub Actions. *Not yet proven:* A persistent cluster.
 - **[04](projects/04-observability-slo) Observability.** A real injected fault fires the burn-rate alert in 180 s and it reaches the pager route; 8 rule scenarios; the SLO method runs on FutIn. *Ran on:* GitHub Actions; FutIn (CloudWatch). *Not yet proven:* No alarm has fired on real traffic; metrics and alerts only, no logs or tracing.
 - **[05](projects/05-ai-reliability-platform) AI reliability.** With the primary provider failing 100% of calls, 100% of requests were still answered through the fallback and the circuit closed by itself. *Ran on:* GitHub Actions. *Not yet proven:* Providers are mocks; its Terraform has not been applied.
 - **[06](projects/06-self-service-platform) Developer platform.** Scaffold, validate and generated-tests round trip; every policy rule has a mutation test. *Ran on:* GitHub Actions. *Not yet proven:* Its Terraform has not been applied.
@@ -233,7 +233,8 @@ their own folder changes. One hundred and forty-one runs, one hundred and thirty
 - pipeline 02 on 2026-11-23, when its TFLint step could not download its plugin because GitHub rate-limited the
   anonymous request (that step now authenticates);
 - pipeline 03 on 2026-11-30, the first manual `promote` run: it verified the signature and pinned the image digest, then
-  could not open its pull request because the repository setting that lets Actions create pull requests is off.
+  could not open its pull request because the repository setting that lets Actions create pull requests was off. With the
+  setting on, the 2026-12-20 run opened [#141](https://github.com/Joxejaime/devops-portfolio/pull/141) by itself.
 
 The latest run of every pipeline passes.
 
@@ -249,10 +250,9 @@ scripts. 05's and 06's Terraform is next, planned for FutIn once it reaches 5,00
 
 ### Not proven anywhere yet in these eight components
 
-An Argo CD sync on a persistent cluster (a sync, self-heal and a running pod on a throwaway kind cluster run in CI) and the
-manual `promote` job of 03 end to end: it ran once on `main` (verified the signature and wrote the image digest into the dev
-overlay), but could not open its own pull request because the repository setting that lets Actions create pull requests is
-off, so I opened that one by hand (#106, merged after the kind job passed with that digest). Signing is proven (the `publish`
+An Argo CD sync on a persistent cluster (a sync, self-heal and a running pod on a throwaway kind cluster run in CI). 03's
+manual `promote` job now runs end to end: on 2026-12-20 it verified the signature, pinned the digest and opened its own pull
+request, [#141](https://github.com/Joxejaime/devops-portfolio/pull/141), which still needs a person to merge it. Signing is proven (the `publish`
 job of 01 passes on `main`), and so is verification: 03's `verify-published-image` job runs `cosign verify` against the
 newest image 01 published on `main`.
 [`projects/00-start-here/docs/PORTFOLIO-GUIDE.md`](projects/00-start-here/docs/PORTFOLIO-GUIDE.md) is the plan

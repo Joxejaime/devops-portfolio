@@ -70,7 +70,7 @@ On 2026-11-30 an outage drill and a read load test also ran on that server. 05's
 once it reaches 5,000 users.
 
 **Still unproven anywhere:** an Argo CD sync on a persistent cluster (CI now syncs the dev application on a throwaway kind cluster),
-and 03's manual `promote` job end to end (it ran once: signature verified and digest pinned, but opening the pull request needs the repository setting "Allow GitHub Actions to create and approve pull requests", which is off; the PR was opened by hand).
+while 03's manual `promote` job ran end to end on 2026-12-20 and opened its own pull request ([#141](https://github.com/Joxejaime/devops-portfolio/pull/141)).
 Anything marked "Not run" in a project table has not been executed.
 
 Run every offline check, from the repository root:
