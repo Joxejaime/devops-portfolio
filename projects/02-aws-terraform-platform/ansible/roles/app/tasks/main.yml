@@ -27,9 +27,10 @@
 - name: Generate the database password once, on first deploy
   ansible.builtin.shell:
     cmd: >-
-      umask 077;
+      set -o pipefail; umask 077;
       printf 'POSTGRES_PASSWORD=%s\n' "$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')" > .env.new && mv .env.new .env
     chdir: "{{ app_dir }}"
+    executable: /bin/bash
     creates: "{{ app_dir }}/.env" # an existing database keeps its password
 
 - name: Copy project 08's recovery tools

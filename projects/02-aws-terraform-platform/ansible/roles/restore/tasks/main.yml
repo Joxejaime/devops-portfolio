@@ -31,7 +31,9 @@
     cmd: >-
       set -o pipefail; umask 077; mkdir -p before-restore;
       f="before-restore/{{ restore_db_name }}-$(date -u +%Y%m%dT%H%M%SZ).dump";
-      docker compose exec -T {{ restore_db_service }} pg_dump -U {{ restore_db_user }} -d {{ restore_db_name }} --format=custom > "$f.part" && mv "$f.part" "$f" && echo "$f"
+      docker compose exec -T {{ restore_db_service }}
+      pg_dump -U {{ restore_db_user }} -d {{ restore_db_name }} --format=custom > "$f.part"
+      && mv "$f.part" "$f" && echo "$f"
     chdir: "{{ restore_app_dir }}"
     executable: /bin/bash
   when: restore_has_data and restore_replace_data | bool
