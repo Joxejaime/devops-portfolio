@@ -33,7 +33,6 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 PROM, ALERTMANAGER = "http://127.0.0.1:9090", "http://127.0.0.1:9093"
-BASELINE_SECONDS = 120
 LIMIT_AFTER_FAULT_SECONDS = 900  # for the page to resolve and the ticket to be seen
 
 
@@ -121,8 +120,9 @@ def observe(experiment: Experiment, page: str, ticket: str) -> dict:
         time.sleep(2)
 
 
-def report(scenario: dict, seconds: int, seen: dict, result: dict, page: str, ticket: str, checks: dict[str, bool]) -> str:
+def report(scenario: dict, seconds: int, baseline: int, seen: dict, result: dict, page: str, ticket: str, checks: dict[str, bool]) -> str:
     projected = result["projection"]["if_sustained"]["FastBurn"]["after_minutes"]
+    thin = "its six-hour and longer" if baseline >= 3600 else "its one-hour and longer"
 
     def at(value: float | None) -> str:
         return "never" if value is None else f"{value:.0f} s"
@@ -151,9 +151,9 @@ def report(scenario: dict, seconds: int, seen: dict, result: dict, page: str, ti
         *(f"- {'PASS' if ok else 'FAIL'}: {name}" for name, ok in checks.items()),
         "",
         "## What this does not prove",
-        f"Prometheus had about {BASELINE_SECONDS // 60} minutes of history, so its one-hour and longer windows held only those "
-        f"minutes and filled with errors quickly. With an hour of healthy traffic behind it, the simulator puts the page at "
-        f"{projected} minutes. The receivers are placeholders: Alertmanager routed the page, and no person was paged.",
+        f"Prometheus had about {baseline // 60} minutes of history before the fault, so {thin} windows held only those minutes "
+        f"and filled with errors faster than they would in production. The simulator, which assumes full windows, puts the page "
+        f"at {projected} minutes. The receivers are placeholders: Alertmanager routed the page, and no person was paged.",
     ]
     return "\n".join(lines) + "\n"
 
@@ -162,6 +162,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("scenario", type=Path)
     parser.add_argument("--duration", type=int, default=900, help="seconds to hold the fault (default 900)")
+    parser.add_argument("--baseline", type=int, default=120, help="seconds of healthy traffic first (default 120)")
     parser.add_argument("--report", type=Path, help="write a Markdown report here")
     args = parser.parse_args()
     scenario = yaml.safe_load(args.scenario.read_text())
@@ -169,8 +170,8 @@ def main() -> int:
     ticket = page.replace("FastBurn", "SlowBurn")
 
     wait_for_scrape()
-    print(f"healthy traffic for {BASELINE_SECONDS}s", flush=True)
-    time.sleep(BASELINE_SECONDS)
+    print(f"healthy traffic for {args.baseline}s", flush=True)
+    time.sleep(args.baseline)
     quiet = not firing_in_prometheus()
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -196,7 +197,7 @@ def main() -> int:
     }
     if "projection" not in result:
         sys.exit(f"the experiment stopped early: {result.get('verdict')}")
-    text = report(scenario, args.duration, seen, result, page, ticket, checks)
+    text = report(scenario, args.duration, args.baseline, seen, result, page, ticket, checks)
     if args.report:
         args.report.write_text(text)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")

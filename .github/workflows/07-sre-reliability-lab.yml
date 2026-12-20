@@ -7,7 +7,9 @@ on:
     paths:
       - "projects/07-sre-reliability-lab/**"
       - ".github/workflows/07-sre-reliability-lab.yml"
+  # Adding the "long-baseline" label gives the alert drill an hour of healthy history first, and holds the fault for 30 minutes.
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     paths:
       - "projects/07-sre-reliability-lab/**"
       - ".github/workflows/07-sre-reliability-lab.yml"
@@ -16,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: sre-reliability-lab-${{ github.ref }}
+  group: sre-reliability-lab-${{ github.ref }}${{ github.event.label.name == 'long-baseline' && '-long' || '' }}
   cancel-in-progress: true
 
 defaults:
@@ -53,7 +55,9 @@ jobs:
     # with Prometheus and Alertmanager running, and watch the page arrive, suppress its ticket and resolve.
     name: Alerts fire for real (${{ matrix.scenario }})
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 150
+    env:
+      LONG: ${{ github.event.label.name == 'long-baseline' }}
     strategy:
       fail-fast: false
       matrix:
@@ -68,8 +72,12 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Start the service, traffic, Prometheus and Alertmanager
         run: docker compose up -d --build shop-api loadgen prometheus alertmanager
-      - name: Hold the fault for 15 minutes and watch the alerts
-        run: python scripts/alert_drill.py "chaos/scenarios/${{ matrix.scenario }}.yaml" --report "/tmp/alerts-${{ matrix.scenario }}.md"
+      - name: Hold the fault and watch the alerts
+        run: >-
+          python scripts/alert_drill.py "chaos/scenarios/${{ matrix.scenario }}.yaml"
+          --baseline "$([ "$LONG" = true ] && echo 3600 || echo 120)"
+          --duration "$([ "$LONG" = true ] && echo 1800 || echo 900)"
+          --report "/tmp/alerts-${{ matrix.scenario }}.md"
       - name: Keep the report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

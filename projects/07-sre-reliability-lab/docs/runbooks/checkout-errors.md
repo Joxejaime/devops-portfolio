@@ -22,8 +22,9 @@ A burn rate above the threshold on both a long and a short window: the budget is
 | Traffic spike | Scale out; shed non-critical load. |
 
 ## 3. Confirm recovery
-`slo:sli_error:ratio_rate5m` back under the budget line, and both burn alerts resolved. The 5-minute
-short window means FastBurn clears within minutes of the fix.
+`slo:sli_error:ratio_rate5m` back under the budget line, and both burn alerts resolved. Expect
+FastBurn to stay up for about five minutes after the fix, while its 5-minute window empties: in the drills on 2026-12-20 it cleared
+309 s after the fault ended. A page that is still up two minutes after a rollback does not mean the rollback failed; check the error rate.
 
 ## 4. After
 - Note budget consumed (`slo:error_budget_remaining:ratio`). Under 50% remaining: tighten release controls.
