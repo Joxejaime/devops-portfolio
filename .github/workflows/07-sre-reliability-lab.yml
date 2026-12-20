@@ -48,6 +48,38 @@ jobs:
       - name: Tests (unit, simulator, and live chaos experiments)
         run: python -m unittest discover -s tests -t . -v
 
+  alert-drill:
+    # The 20 s experiments in the test suite are too short for a burn-rate alert. These hold the fault for 15 minutes
+    # with Prometheus and Alertmanager running, and watch the page arrive, suppress its ticket and resolve.
+    name: Alerts fire for real (${{ matrix.scenario }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [checkout-errors, checkout-latency]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - name: Start the service, traffic, Prometheus and Alertmanager
+        run: docker compose up -d --build shop-api loadgen prometheus alertmanager
+      - name: Hold the fault for 15 minutes and watch the alerts
+        run: python scripts/alert_drill.py "chaos/scenarios/${{ matrix.scenario }}.yaml" --report "/tmp/alerts-${{ matrix.scenario }}.md"
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: alerts-${{ matrix.scenario }}
+          path: /tmp/alerts-${{ matrix.scenario }}.md
+      - name: Container logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail=80
+
   prometheus-rules:
     # Authoritative syntax check of the generated rules using Prometheus' own tooling.
     # promtool is downloaded onto the runner rather than running the job inside

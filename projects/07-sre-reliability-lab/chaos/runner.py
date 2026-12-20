@@ -364,12 +364,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("scenario")
     parser.add_argument("--url", help="override target.base_url")
+    parser.add_argument("--duration", type=float, help="override injection.duration_seconds")
     parser.add_argument("--report", help="write a Markdown report here")
     parser.add_argument("--json", help="write the raw JSON result here")
     args = parser.parse_args(argv)
     scenario = yaml.safe_load(Path(args.scenario).read_text())
     if args.url:
         scenario["target"]["base_url"] = args.url
+    if args.duration:
+        scenario["injection"]["duration_seconds"] = args.duration
     report = run_experiment(scenario)
     print(f"\nVERDICT: {report['verdict']}")
     if args.report and "projection" in report:
