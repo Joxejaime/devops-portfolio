@@ -19,12 +19,12 @@ All four workflows run on GitHub and pass.
 - **02 on AWS** — applied and running in [FutIn](../README.md#4--applied-futin-private-product-deployed)'s AWS account, adjusted to what it needs today: the VPC module, the
   state and OIDC bootstrap and the keyless deploy role, with every push to its `dev` branch deployed through them.
   One server takes the place of the ECS service and multi-AZ layout until its scale-up conditions are met
-- **03** — `kustomize build`, strict kubeconform validation, policy checks on both overlays, 15 policy tests, an Argo CD sync and self-heal with the published image on a throwaway kind cluster, and `cosign verify` of the image 01 published
-- **04** — generated-file drift check, promtool config and rule checks, 8 alert-rule scenarios, amtool, and a live Compose stack where injected errors fire `AvailabilityFastBurn` 180 s later and the alert reaches the pager route in the webhook sink
+- **03** — `kustomize build`, strict kubeconform validation, policy checks on both overlays, 15 policy tests, an Argo CD sync and self-heal with the published image on a throwaway kind cluster, a production sync, promotion and `git revert` rollback on a second one (all 579 requests sent meanwhile were answered), and `cosign verify` of the image 01 published
+- **04** — generated-file drift check, promtool config and rule checks, 8 alert-rule scenarios, amtool, and a live Compose stack where injected errors fire `AvailabilityFastBurn` (after 160 s on 2026-12-20) and the alert reaches the pager route in the webhook sink; a failed request is then followed from its log line in Loki to its trace in Tempo
 
 ## Not proven
 
-Argo CD has synced the dev application only on a throwaway kind cluster in CI, never on a persistent cluster. A real
+Argo CD has synced dev and production only on throwaway kind clusters in CI, never on a persistent cluster. A real
 burn-rate alert fires only on the Compose stack in CI; on FutIn twelve burn-rate alarms (six on dev, six on production) are deployed and none has fired.
 03's manual `promote` job failed at its last step on its first run, because of a repository setting. On 2026-12-20 it ran end to
 end and opened its own pull request, [#141](https://github.com/Joxejaime/devops-portfolio/pull/141), which was merged after its checks passed.
@@ -49,7 +49,7 @@ because `kind load` stores an image without its registry digest name. The job no
 
 | Stage | What it does | Decisions worth asking about |
 |---|---|---|
-| **Ship** · [01](../projects/01-secure-cicd-pipeline) | Lint, 15 unit tests, Dockerfile lint and secret scan on every pull request; image built and smoke-tested; Trivy fails the build on fixable HIGH or CRITICAL findings; SBOM per build; on `main` the image is published by digest, signed keylessly with cosign and given a provenance attestation | Why fail only on *fixable* findings; why sign the digest rather than the tag; least-privilege `permissions:` per job |
+| **Ship** · [01](../projects/01-secure-cicd-pipeline) | Lint, 21 unit tests, Dockerfile lint and secret scan on every pull request; image built and smoke-tested; Trivy fails the build on fixable HIGH or CRITICAL findings; SBOM per build; on `main` the image is published by digest, signed keylessly with cosign and given a provenance attestation | Why fail only on *fixable* findings; why sign the digest rather than the tag; least-privilege `permissions:` per job |
 | **Run** · [02](../projects/02-aws-terraform-platform) | Terraform modules for a multi-AZ VPC and ECS Fargate behind an ALB, separate dev and prod, remote state with locking, plan on pull request and apply behind an environment approval using GitHub OIDC | One shared NAT gateway in dev against one per AZ in prod; OIDC instead of access keys; why the task role starts with no permissions |
 | **Deploy** · [03](../projects/03-k8s-gitops) | Kustomize base with dev and prod overlays, Argo CD auto-syncing dev and waiting for a human on prod, Pod Security `restricted`, default-deny networking, and a policy checker with tests that prove it rejects bad manifests | Why dev self-heals but prod waits; rollback as a reverted pull request; mutation tests on every policy rule |
-| **Observe** · [04](../projects/04-observability-slo) | Multi-window burn-rate alerts at 14.4x, 6x, 3x and 1x generated from one SLO file, Alertmanager routing and inhibition, dashboards as code, runbooks, a postmortem template and a game-day plan | Why two windows per alert; what inhibition prevents; why a runbook link rides on every page |
+| **Observe** · [04](../projects/04-observability-slo) | Multi-window burn-rate alerts at 14.4x, 6x, 3x and 1x generated from one SLO file, Alertmanager routing and inhibition, dashboards as code, logs linked to traces, runbooks, a postmortem template and a game-day plan | Why two windows per alert; what inhibition prevents; why a runbook link rides on every page |

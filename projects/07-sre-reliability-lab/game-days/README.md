@@ -23,8 +23,24 @@ What the pair demonstrates:
 |---|---|---|---|
 | 1 | The first version of the runner declared the hypothesis "held" while only measuring `/checkout`; the blast-radius claim was untested. | Added a control route and server-side SLI check; the verdict now requires them. | Done |
 | 2 | "Recovery time" of 3-4 s looked like a result, but the check uses a 3 s sliding window, so it cannot be lower; the fault clears instantly. | The report now states the window length next to the figure. Real recovery needs a fault with a recovery curve (restart, cache warm-up). | Done (documented) |
-| 3 | The expected alerts (`CheckoutAvailabilityFastBurn`, `CheckoutLatencyFastBurn`) were **not observed firing**: 20 s is far too short, and Prometheus was not run in the build environment. The runner projects alert behaviour with the simulator instead. | Run `make up` and repeat with `injection.duration_seconds: 900` to watch pages arrive in Alertmanager. | Open |
+| 3 | The expected alerts (`CheckoutAvailabilityFastBurn`, `CheckoutLatencyFastBurn`) were **not observed firing**: 20 s is far too short, and Prometheus was not run in the build environment. The runner projects alert behaviour with the simulator instead. | Run `make up` and repeat with `injection.duration_seconds: 900` to watch pages arrive in Alertmanager. | Done on 2026-12-20, see below |
 | 4 | Only error and latency faults on one dependency-free service. | Add dependency failure (timeouts to a downstream), pod/instance loss, and a saturation scenario. | Open |
+
+## 2026-12-20: the same faults, long enough for the alerts
+
+`scripts/alert_drill.py` in CI ([run](https://github.com/Joxejaime/devops-portfolio/actions/runs/50596670566)), one run each. Reports: [errors](alerts-checkout-errors.md),
+[latency](alerts-checkout-latency.md).
+
+| Experiment | Held for | First page | Ticket suppressed | Page resolved after the fault ended | Other SLO | Verdict |
+|---|---|---|---|---|---|---|
+| checkout-error-injection | 15 min | 159 s | 939 s | 309 s | quiet | held |
+| checkout-latency-injection | 15 min | 138 s | 917 s | 287 s | quiet | held |
+
+| # | Finding | Action | Status |
+|---|---|---|---|
+| 5 | The page stays up for about 5 minutes after the fault ends, because the 5-minute window has to empty. Someone on call would see an alert for a problem that is already over. | Say so in the runbooks. | Open |
+| 6 | Each fault raised two pages, `FastBurn` and about 3 minutes later `ModerateBurn`. Alertmanager groups both under the same service and SLO. | Keep the grouping by `service, slo`; grouping by alert name would page twice. | Accepted |
+| 7 | Prometheus starts empty, so these times are faster than production's would be. | Repeat with an hour of healthy traffic first. | Open |
 
 ## Template for the next one
 Copy a scenario from `chaos/scenarios/`, change the hypothesis and fault, run it, commit the report here, and add a row to the table above.

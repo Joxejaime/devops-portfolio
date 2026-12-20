@@ -5,13 +5,13 @@ Diagrams are Mermaid, so GitHub renders them inline below. Each also has a rende
 
 ## GitOps promotion
 
-.github/workflows/03-k8s-gitops.yml and argocd/. The promote job checks the tag format, verifies the signature with cosign, pins the digest in the overlay, re-renders and policy-checks the promoted manifests, then opens a pull request. Argo CD auto-syncs dev with prune and self-heal; prod has no automated sync and needs an explicit one. CI has run the dev sync on a throwaway kind cluster; prod has not been synced.
+.github/workflows/03-k8s-gitops.yml and argocd/. The promote job checks the tag format, verifies the signature with cosign, pins the digest in the overlay, re-renders and policy-checks the promoted manifests, then opens a pull request. Argo CD auto-syncs dev with prune and self-heal; prod has no automated sync and needs an explicit one. CI runs the dev sync, and a production sync, promotion and rollback (scripts/prod_drill.sh), on throwaway kind clusters.
 
 ```mermaid
 %% title: GitOps promotion
 %% headline: Promotion is a pull request; Git is the source of truth
 %% takeaway: Dev syncs automatically, prod waits for a human, and rollback is a revert.
-%% caption: .github/workflows/03-k8s-gitops.yml and argocd/. The promote job checks the tag format, verifies the signature with cosign, pins the digest in the overlay, re-renders and policy-checks the promoted manifests, then opens a pull request. Argo CD auto-syncs dev with prune and self-heal; prod has no automated sync and needs an explicit one. CI has run the dev sync on a throwaway kind cluster; prod has not been synced.
+%% caption: .github/workflows/03-k8s-gitops.yml and argocd/. The promote job checks the tag format, verifies the signature with cosign, pins the digest in the overlay, re-renders and policy-checks the promoted manifests, then opens a pull request. Argo CD auto-syncs dev with prune and self-heal; prod has no automated sync and needs an explicit one. CI runs the dev sync, and a production sync, promotion and rollback (scripts/prod_drill.sh), on throwaway kind clusters.
 sequenceDiagram
   autonumber
   actor Eng as Engineer

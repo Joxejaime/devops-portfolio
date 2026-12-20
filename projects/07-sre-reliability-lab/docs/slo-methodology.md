@@ -77,4 +77,4 @@ That is the trade-off made visible: a slow burn takes a long time to detect beca
   hold little data, so long-window alerts behave like short ones until history accumulates.
 - Latency SLO thresholds must correspond to an existing histogram bucket (`le`), or the SLI silently measures something else.
 - I validated the generated rules' structure and internal consistency (every alert references a recording rule that
-  exists, thresholds equal burn rate x budget). I did **not** evaluate them in a running Prometheus in the build environment; see the README.
+  exists, thresholds equal burn rate x budget). Since 2026-12-20 CI also evaluates them in a running Prometheus and waits for the pages; see the README.

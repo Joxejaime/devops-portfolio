@@ -26,11 +26,14 @@ unnoticed.
   the container that the root is read-only, no capabilities are left and `no-new-privileges` is set.
 - **Operable service:** liveness/readiness endpoints, Prometheus metrics, structured JSON logs with
   request IDs, graceful shutdown (readiness flips to 503 on SIGTERM so load balancers drain first).
+- **Tracing, off by default:** with `OTEL_EXPORTER_OTLP_ENDPOINT` set, the service continues the caller's W3C trace and exports
+  spans over OTLP from a background thread. If the collector is down, requests are not affected and spans are dropped.
+  Project 04 turns it on and checks it.
 - **Supply-chain hygiene:** Dependabot for Actions and Docker.
 
 ## Run it locally
 ```bash
-cd app && python3 -m unittest discover -s tests -v     # 15 tests
+cd app && python3 -m unittest discover -s tests -v     # 21 tests
 cd .. && make build run                                 # needs Docker
 curl -s localhost:8080/healthz
 curl -s -XPOST localhost:8080/api/deployments \
@@ -43,7 +46,7 @@ API: `GET /healthz`, `GET /readyz`, `GET /metrics`, `GET|POST /api/deployments`.
 ## Design decisions
 | Decision | Why |
 |---|---|
-| Standard library only | No dependency CVEs to chase; the image has one file of app code. A real service would use a framework: the pipeline is identical. |
+| Standard library only | No dependency CVEs to chase; the image has two files of app code. A real service would use a framework and the OpenTelemetry SDK: the pipeline is identical. |
 | Scan fails the build on HIGH/CRITICAL with fix available (`ignore-unfixed`) | Blocks actionable risk without making the pipeline unusable over unfixable base-image findings. |
 | Sign and attest by **digest**, not tag | Tags are mutable; a digest identifies exactly what was built. |
 | `workflow_run`-free, single workflow | Easier to read and review than chained workflows. |
@@ -52,7 +55,7 @@ API: `GET /healthz`, `GET /readyz`, `GET /metrics`, `GET|POST /api/deployments`.
 ## Verification status
 | Check | Status |
 |---|---|
-| 15 unit tests, ruff lint | Run in the build environment: pass |
+| 21 unit tests, ruff lint | Run in the build environment: pass |
 | Live process test: health, create/list, metrics, fault injection, SIGTERM graceful shutdown | Run: pass |
 | hadolint, actionlint on the workflow | Run: clean |
 | GitHub Actions on the pull request: lint and test, hadolint, gitleaks, `docker build`, container smoke test (`/healthz`, `/metrics`), Trivy HIGH/CRITICAL gate, SBOM artifact | **Run on GitHub: pass.** Trivy first failed the build on fixable HIGH CVEs (see below); the fix is in the Dockerfile. |
@@ -68,6 +71,6 @@ the cleaned filesystem into one layer, so the scanned image is exactly what runs
 claimed here; the gate stays at `--exit-code 1`.
 
 ## Next improvements
-Pin base image by digest and actions by SHA; add an integration test job that runs against the built
+Pin the base image by digest; add an integration test job that runs against the built
 container; add release tagging (semver) and a changelog; publish a Helm chart or Kustomize base from the
 same pipeline (see project 03).

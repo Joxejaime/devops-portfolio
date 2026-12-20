@@ -29,8 +29,10 @@ must pass. That turns the scaffolding from a template into something with a cont
 
 ## Proven
 
-The workflow runs on GitHub and passes: 32 tests, the full scaffold → validate → generated-tests round trip,
-and Terraform checks on the module and the example environments.
+The workflow runs on GitHub and passes: 33 tests, the full scaffold → validate → generated-tests round trip,
+and Terraform checks on the module and the example environments. Since 2026-12-20 it also builds one generated service per
+tier and runs it on a throwaway Kubernetes cluster that enforces Pod Security `restricted`. Writing that job showed that the
+generated pipeline named a scanner version that does not exist; it is fixed, and a test now covers it.
 
 ## Not proven
 

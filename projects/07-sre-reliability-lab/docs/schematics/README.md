@@ -177,28 +177,32 @@ flowchart TB
 
 ## Delivery pipeline (GitHub Actions)
 
-.github/workflows/07-sre-reliability-lab.yml at the repository root. The verify job fails when the generated alert rules or the real-traffic SLO report no longer match their sources, then runs the tests and live chaos experiments. The promtool job runs Prometheus' own checker on the generated rules.
+.github/workflows/07-sre-reliability-lab.yml at the repository root. The verify job fails when the generated alert rules or the real-traffic SLO report no longer match their sources, then runs the tests and short chaos experiments. The alert-drill job (scripts/alert_drill.py) holds each fault for 15 minutes on the compose stack and checks what Prometheus and Alertmanager did. The promtool job runs Prometheus' own checker on the generated rules.
 
 ```mermaid
 %% title: Delivery pipeline (GitHub Actions)
-%% headline: Stale rules or stale numbers fail the build
-%% takeaway: CI regenerates the alert rules and the real-traffic report, and runs Prometheus' own checker.
-%% legend: entry=Trigger,app=Verify job,guard=Prometheus job,ok=Checks complete
-%% caption: .github/workflows/07-sre-reliability-lab.yml at the repository root. The verify job fails when the generated alert rules or the real-traffic SLO report no longer match their sources, then runs the tests and live chaos experiments. The promtool job runs Prometheus' own checker on the generated rules.
+%% headline: Stale rules, stale numbers or a silent alert fail the build
+%% takeaway: CI regenerates the alert rules and the report, then breaks the service and waits for the page.
+%% legend: entry=Trigger,app=Verify job,alert=Alert drill,guard=Prometheus job,ok=Result
+%% caption: .github/workflows/07-sre-reliability-lab.yml at the repository root. The verify job fails when the generated alert rules or the real-traffic SLO report no longer match their sources, then runs the tests and short chaos experiments. The alert-drill job (scripts/alert_drill.py) holds each fault for 15 minutes on the compose stack and checks what Prometheus and Alertmanager did. The promtool job runs Prometheus' own checker on the generated rules.
 flowchart TB
     trigger(["Push or pull request<br/>touching this project"])
     verify["Job: verify<br/>ruff lint and format<br/>SLO definitions valid<br/>generated rules not stale<br/>real-traffic report matches its data<br/>tests incl. live chaos experiments"]
+    drill["Job: alert-drill, errors and latency<br/>hold the fault for 15 minutes<br/>page fires, ticket suppressed, page resolves"]
     prom["Job: prometheus-rules<br/>promtool check rules<br/>promtool check config, advisory"]
     ok(["Checks complete"])
     trigger --> verify --> ok
+    trigger --> drill --> ok
     trigger --> prom --> ok
 
     classDef entry fill:#EEF2FF,stroke:#6366F1,stroke-width:2.5px,color:#1E1B4B
     classDef app fill:#E6F0FF,stroke:#2563EB,stroke-width:2.5px,color:#0B2A5B
+    classDef alert fill:#FFE8EC,stroke:#E11D48,stroke-width:2.5px,color:#6B0A20
     classDef guard fill:#E3F8F3,stroke:#0D9488,stroke-width:2.5px,color:#053F3A
     classDef ok fill:#E2F8E8,stroke:#16A34A,stroke-width:2.5px,color:#06361A
     class trigger entry
     class verify app
+    class drill alert
     class prom guard
     class ok ok
 ```
