@@ -52,10 +52,11 @@ Python 3.11+. The integration tests and drills also need PostgreSQL 14+ server a
 ```bash
 make install        # pyyaml, psycopg, pytest, ruff
 make test           # fast tests, no PostgreSQL needed
-make test-all       # 92 tests incl. real-PostgreSQL integration and all three drills (about 45 s)
+make test-all       # 93 tests incl. real-PostgreSQL integration and all three drills (about 45 s)
 make check          # validate every playbook
 make drills         # the three drills; drafts land in postmortems/drills/
 make replay         # a sample Alertmanager incident with no playbook: the escalation path
+make replay-futin   # FutIn's three production alarms of 2026-12-10, rebuilt from its postmortem
 ```
 
 ### What the drills print
@@ -145,11 +146,11 @@ is what the RPO check reads.
 
 | Verified (run in the build environment) | Not verified |
 |---|---|
-| 92 tests (91 pass and 1 is skipped in CI, which cannot bind IPv6 loopback): engine, playbooks, renderer, server, publisher, and real-PostgreSQL 16 tests of snapshot, restore, validation, restore-test and the service | **Terraform:** `infra/backup-bucket` had no `fmt`, `validate` or TFLint run in the build environment (no Terraform binary here); CI now runs all three on it (job "Backup bucket module") and passes |
+| 93 tests (92 pass and 1 is skipped in CI, which cannot bind IPv6 loopback): engine, playbooks, renderer, server, publisher, and real-PostgreSQL 16 tests of snapshot, restore, validation, restore-test and the service | **Terraform:** `infra/backup-bucket` had no `fmt`, `validate` or TFLint run in the build environment (no Terraform binary here); CI now runs all three on it (job "Backup bucket module") and passes |
 | All three drills run end to end against a real PostgreSQL server; their drafts are committed | **AWS:** nothing was applied or stored; the S3 store is tested only against a stand-in `aws` script that checks the commands drpilot issues, not against S3 |
 | Corrupt and poisoned snapshots are skipped; with none left the restore refuses and touches nothing | **`infra-reapply-dev` and `k8s-rollback-crashloop`** run only against stub `terraform`/`kubectl`: argument order, the path into 02/03, and that prod is not matched |
 | `drpilot serve` rejects unauthenticated webhooks and answers bad input with 400 (tests) | **Prometheus and Alertmanager:** CI syntax-checks the alert rules with `promtool check rules`; the Alertmanager snippet is checked structurally by merging it into 04's real file, and neither has run in a live Alertmanager |
-| Alert rules, playbooks and runbooks agree with each other and with 04's rule files (a test) | **Real incidents:** none exist, so no draft here describes one |
+| Alert rules, playbooks and runbooks agree with each other and with 04's rule files (a test) | **Real incidents:** no outage has affected users. Three real alarms from FutIn's production bring-up were [replayed and compared with the hand-written postmortem](postmortems/evaluations/futin-2026-12-10.md); the payloads were rebuilt from it, not exported |
 
 **Deployed in a real product and verified every night.** FutIn (private repository) runs this approach, adjusted
 to one server as shell scripts. The nightly job is installed on the live instance by cron (03:15 UTC): it backs up the database, restores each
@@ -157,8 +158,8 @@ backup into a scratch database, checks it, and writes a manifest with a checksum
 back up live data that fails its integrity checks, and `restore.sh` runs a drill before replacing anything. It has run and been
 verified on the instance every night at 03:15 UTC from 2026-11-12. Read from S3 on 2026-12-14: the 32 nightly backups still kept (2026-11-13 to 2026-12-14, none missing, S3 keeps 30 days) all have a manifest reading `checks=passed`, and so do the 4 on the production server since 2026-12-11. The first scheduled backup, on 2026-11-11, predates the manifest and is not counted. CI also proves on every push that a damaged backup is refused and broken live data is not backed up. There are also runbooks per alarm, written RPO and RTO, and a
 postmortem template. Done on the instance on 2026-11-11: a drill from the S3 copy (passed) and an alarm when no verified backup reaches S3 for 26 hours.
-`drpilot`'s logic runs there as those shell scripts rather than as the Python service, and no real incident has occurred, so there is still no postmortem written
-from one.
+`drpilot`'s logic runs there as those shell scripts rather than as the Python service, and no outage has affected users. The one real postmortem, on the production
+bring-up, was written by hand; [how drpilot's drafts compare with it](postmortems/evaluations/futin-2026-12-10.md) is written up, including what they got wrong.
 
 ## Limitations and next steps
 
@@ -170,6 +171,8 @@ from one.
 - No cooldown per playbook: a flapping alert could trigger many restores. Alert-to-action rate limiting comes next.
 - Multi-region replication is deliberately deferred: backup-and-restore first, because recovery objectives, complexity and
   cost trade off, and this is the cheapest tier that still gets drilled.
+- "Time to detect" reads 0.0s when an alert does not say when the problem began, which is false rather than unknown, and overlapping
+  alarms on one service become separate incidents. Both showed up in the [FutIn replay](postmortems/evaluations/futin-2026-12-10.md).
 - Action items are suggested, not tracked; the closing loop today is the scheduled restore test.
 
 ## Repository layout
@@ -178,7 +181,7 @@ drpilot/          responder, playbooks, renderer, webhook server, drill, throwaw
 recovery/         snapshot, restore, validate, restore-test, local and S3 stores   scripts/  recover.py entry point
 playbooks/        recovery playbooks (YAML)                demo/           orders service + schema
 observability/    rules and snippets to merge into 04       infra/          backup bucket (Terraform)
-postmortems/      drills/ holds the committed drill drafts   docs/           runbooks, schematics
+postmortems/      drill drafts, and an evaluation on real alarms   docs/           runbooks, schematics
 examples/         sample Alertmanager payloads               tests/          pytest: unit, integration, drills
 ```
 

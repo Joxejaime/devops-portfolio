@@ -1,0 +1,20 @@
+{
+  "version": "4",
+  "status": "firing",
+  "alerts": [
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "backup-missing",
+        "environment": "production",
+        "service": "futin"
+      },
+      "annotations": {
+        "summary": "backup-missing on FutIn production"
+      },
+      "startsAt": "2026-12-10T20:50:00.000Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "fingerprint": "futin-production-backup-missing"
+    }
+  ]
+}
