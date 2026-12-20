@@ -71,12 +71,16 @@ runbook as code:
 - **Safe to repeat.** A second run changes nothing. `restore` only fills an empty database; replacing live data takes
   `-e restore_replace_data=true`, and a copy of what is replaced stays on the server.
 - **No SSH.** It connects through Session Manager and finds the server by its Name tag, so a replacement needs no edit.
+  Or it runs on the server itself ([`inventory/local.yml`](ansible/inventory/local.yml)), started by SSM Run Command: no
+  transfer bucket and no extra permission. FutIn runs its copy of these roles that way.
+- **Waits for a new server.** It starts only after the server accepts a session and its first boot (cloud-init) has finished.
 - **No secret to hand over.** The database password is generated on the server; the server reads snapshots with its role.
 
 ```bash
 cd ansible && pip install -r requirements.txt && ansible-galaxy collection install -r requirements.yml
 molecule test                                  # needs only Docker: sets up a server, loses it, recovers it
 ansible-playbook recover.yml                   # AWS: needs envs/dev-host applied, see inventory/aws_ec2.yml
+ansible-playbook -i inventory/local.yml recover.yml   # on the server itself, started by SSM Run Command
 ```
 
 **Using it for another product.** Product values are variables, so the tasks stay the same:
