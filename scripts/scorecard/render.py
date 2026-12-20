@@ -5,7 +5,8 @@
     python3 scripts/scorecard/render.py --check --max-age 30   # fail if a page disagrees or the snapshot is old
 
 Tables sit between `<!-- scorecard:NAME -->` and `<!-- /scorecard:NAME -->`. Sentences are written by hand, so the
-check also looks for figures repeated in prose and fails when one no longer matches the snapshot.
+check also looks for figures repeated in prose and fails when one matches no snapshot. Older snapshots count, because a
+sentence about an earlier week stays true.
 """
 
 from __future__ import annotations
@@ -28,11 +29,11 @@ class ScorecardError(ValueError):
     pass
 
 
-def newest_snapshot(folder: Path) -> Path:
+def snapshot_files(folder: Path) -> list[Path]:
     files = sorted(folder.glob("????-??-??.json"))
     if not files:
         raise ScorecardError(f"no snapshot in {folder}")
-    return files[-1]
+    return files
 
 
 def totals(snap: dict) -> dict:
@@ -67,7 +68,7 @@ def summary_table(snap: dict) -> str:
         ("Alarms in `OK`", f"{alarms['ok']} of {alarms['total']} on {snap['read_on']}"),
         ("Nightly backups in S3, dev", backups(nights["dev"])),
         ("Nightly backups in S3, production", backups(nights["production"])),
-        ("AWS usage for the period", f"${snap['cost_usd']['period_total']:.2f}"),
+        ("AWS usage for the period", f"${snap['cost_usd']['period_total']:.2f} (the last day can still grow)"),
     ]
     period = snap["period"]
     head = [f"| AWS, {period['first_day']} to {period['last_day']} (read {snap['read_on']}) | |", "|---|---|"]
@@ -76,7 +77,7 @@ def summary_table(snap: dict) -> str:
 
 def usage_table(snap: dict) -> str:
     def count(value: int | None) -> str:
-        return "not live" if value is None else f"{value:,}"
+        return "no data" if value is None else f"{value:,}"
 
     head = ["| Day (UTC) | Dev requests | Production requests | Slower than 250 ms |", "|---|---|---|---|"]
     return "\n".join(head + [f"| {d['day']} | {count(d['dev'])} | {count(d['production'])} | {d['slow']} |" for d in snap["requests"]["days"]])
@@ -95,10 +96,9 @@ def render_page(text: str, names: tuple[str, ...], snap: dict, page: str) -> str
     return text
 
 
-def prose_problems(text: str, snap: dict, page: str) -> list[str]:
-    """Figures repeated in hand-written sentences. A person has to fix these, because the sentence may need to change too."""
+def expected_figures(snap: dict) -> dict[str, str]:
     t = totals(snap)
-    expected = {
+    return {
         r"([\d,]+) requests(?: \([^)]*\))?, 0 server errors": f"{t['all']:,}",
         r"served ([\d,]+) requests in the week": f"{t['all']:,}",
         r"([\d,]+) requests (?:in a week )?across both environments": f"{t['all']:,}",
@@ -107,12 +107,18 @@ def prose_problems(text: str, snap: dict, page: str) -> list[str]:
         r"dev [\d,]+, production ([\d,]+)\)": f"{t['production']:,}",
         r"7 days cost \$([\d.]+)": f"{snap['cost_usd']['period_total']:.2f}",
     }
+
+
+def prose_problems(text: str, snaps: list[dict], page: str) -> list[str]:
+    """Figures repeated in hand-written sentences. A person has to fix these, because the sentence may need to change too."""
+    figures = [expected_figures(snap) for snap in snaps]
     problems = []
-    for pattern, value in expected.items():
+    for pattern in figures[0]:
+        known = [f[pattern] for f in figures]
         for match in re.finditer(pattern, text):
-            if match.group(1) != value:
+            if match.group(1) not in known:
                 line = text.count("\n", 0, match.start()) + 1
-                problems.append(f"{page}:{line}: says '{match.group(0)}', the snapshot says {value}")
+                problems.append(f"{page}:{line}: says '{match.group(0)}', the snapshots say {' or '.join(known)}")
     return problems
 
 
@@ -131,8 +137,9 @@ def main(argv: list[str] | None = None) -> int:
 
     problems = []
     try:
-        path = newest_snapshot(args.snapshots)
-        snap = json.loads(path.read_text(encoding="utf-8"))
+        files = snapshot_files(args.snapshots)
+        snaps = [json.loads(f.read_text(encoding="utf-8")) for f in files]
+        path, snap = files[-1], snaps[-1]
         rendered = {}
         for page in (FUTIN, README, CAPACITY):
             text = (args.root / page).read_text(encoding="utf-8")
@@ -149,7 +156,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Tables rendered from {path.name}")
         problems = []
     for page, text in rendered.items():
-        problems += prose_problems(text, snap, page)
+        problems += prose_problems(text, snaps, page)
     age = age_in_days(snap, args.today)
     if args.check and args.max_age is not None and age > args.max_age:
         problems.append(f"{path.name} is {age} days old (limit {args.max_age}): collect a new one")

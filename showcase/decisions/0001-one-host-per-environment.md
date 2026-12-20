@@ -22,8 +22,8 @@ are kept portable so the move to ECS and RDS does not change them.
   reached 1,365 requests a second with 0 errors.
 - Not zero-downtime: one deploy measured about 7 seconds of 502 while the containers were replaced.
 - A single host is a single point of failure. A stopped API was detected in 8 min 6 s and recovered in about 5 s once started.
-- Production's CPU credits ran out on its launch day, and the `cpu-credits-low` alarm fired for 55 minutes. I did not isolate
-  the cause, so I did not change the instance size.
+- The `cpu-credits-low` alarm fired for 55 minutes on production's launch day, because a new server starts with 0 credits. Load did
+  not use them up, so it is no reason to change the instance size (corrected 2026-12-20).
 
 ## What would change it
 The [capacity and cost model](../capacity-and-cost.md) lists proposed triggers. The one that bites first on a `t3.micro` is

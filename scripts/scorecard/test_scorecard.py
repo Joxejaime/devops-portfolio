@@ -31,7 +31,7 @@ class RenderTests(unittest.TestCase):
             (self.root / page).write_text((render.ROOT / page).read_text(encoding="utf-8"), encoding="utf-8")
 
     def check(self, *extra):
-        return quiet(render.main, ["--root", str(self.root), "--check", "--today", "2026-12-20", *extra])
+        return quiet(render.main, ["--root", str(self.root), "--check", "--today", "2026-12-26", *extra])
 
     def edit(self, page, old, new):
         path = self.root / page
@@ -43,7 +43,7 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(self.check(), (0, ""))
 
     def test_an_edited_table_fails_and_rendering_repairs_it(self):
-        self.edit(render.FUTIN, "| 2026-12-11 | 203 | 1,058 | 46 |", "| 2026-12-11 | 203 | 9,058 | 46 |")
+        self.edit(render.FUTIN, "| 2026-12-15 | no data | 350 | 2 |", "| 2026-12-15 | no data | 950 | 2 |")
         code, err = self.check()
         self.assertEqual(code, 1)
         self.assertIn("stale", err)
@@ -122,6 +122,13 @@ class CollectTests(unittest.TestCase):
         aws = collect.Aws("us-east-2", None, run=lambda *a, **k: self.fail("must not run"))
         with self.assertRaisesRegex(collect.CollectError, "refusing"):
             aws.json("ec2", "stop-instances")
+
+    def test_a_long_read_split_into_pages_is_joined(self):
+        pages = [("PartialData", "2026-12-19", 2.0), ("Complete", "2026-12-18", 1.0)]
+        results = [{"Id": "x", "StatusCode": s, "Timestamps": [f"{d}T00:00:00+00:00"], "Values": [v]} for s, d, v in pages]
+        self.assertEqual(collect.by_day({"MetricDataResults": results}, "x"), {"2026-12-19": 2.0, "2026-12-18": 1.0})
+        with self.assertRaisesRegex(collect.CollectError, "no complete result"):
+            collect.by_day({"MetricDataResults": results[:1]}, "x")
 
     def test_wrong_metric_names_are_an_error_not_zero_traffic(self):
         with self.assertRaisesRegex(collect.CollectError, "no request data"):

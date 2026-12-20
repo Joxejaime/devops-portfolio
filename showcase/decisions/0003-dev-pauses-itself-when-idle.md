@@ -1,6 +1,6 @@
 # 0003. The dev server stops itself when nobody uses it
 
-**Status:** accepted, applied 2026-12-14. The first pause was observed the same day. The saving has not been measured.
+**Status:** accepted, applied 2026-12-14. The first pause was observed the same day. The most it can save was measured on 2026-12-20.
 
 ## Context
 Dev is used in bursts but ran all day. With production added, the last three days ran about $0.98 a day, about $29 a month
@@ -21,8 +21,9 @@ The deploy role gained only `ec2:StartInstances` on that one instance.
   stopped when read at 08:52.
 - One wake-up was timed: `/health` answered 200 about 31 s after the pipeline step that starts it. The private link itself
   was not timed.
-- One pause says nothing about a week of them or about the money saved.
+- The bill was about $0.69 a day on 2026-12-15 to 2026-12-17 with dev stopped throughout, against about $0.98 with both servers on. So
+  pausing saves at most about $0.29 a day; a week when dev is used would save less.
 
 ## What would change it
-If a week of data shows little saving, or a wake-up delays a deploy badly enough to matter, go back to always on. The cost
-comparison belongs in the [capacity and cost model](../capacity-and-cost.md) once there is a week to compare.
+If a normal week shows little saving, or a wake-up delays a deploy badly enough to matter, go back to always on. The cost
+comparison is in the [capacity and cost model](../capacity-and-cost.md).

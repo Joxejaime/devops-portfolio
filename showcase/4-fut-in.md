@@ -31,7 +31,7 @@ architecture and the decisions are public here, and the source is available on r
 - **Brought production up (2026-12-10).** Applied it from `main`, fixed the two deploys after the first one, which stopped at the pre-deploy
   backup (written up in the [postmortem](evidence/postmortem-2026-12-10-production-bring-up.md)), copied the closed test's accounts from dev and compared 13 of 13 table counts before taking a verified backup.
   The new alarms fired as designed while it came up, with nobody on it yet: `app-down` for 25 minutes (20:20 to 20:45
-  UTC), `cpu-credits-low` for 55 minutes (the host's CPU credits ran out on launch day) and `backup-missing` for 3 hours,
+  UTC), `cpu-credits-low` for 55 minutes (a new server starts with no CPU credits and had not earned 10 yet) and `backup-missing` for 3 hours,
   until verified backups started arriving in S3.
 - **Made it observable.** Two written SLOs, an uptime probe, request counts reported every minute and CloudWatch alarms (20 across dev and production, all OK when I read AWS on
   2026-12-14), twelve of them error-budget burn alarms. Alarm emails go to several addresses.
@@ -57,55 +57,57 @@ architecture and the decisions are public here, and the source is available on r
 
 ## Measured on AWS
 
-CloudWatch, Route 53, Cost Explorer and S3, read on 2026-12-14 for the 7 days 2026-12-07 to 2026-12-13 (UTC days). Dev ran
+CloudWatch, Route 53, Cost Explorer and S3, in UTC days. In the first measured week, 2026-12-07 to 2026-12-13, dev ran
 all week; production has run since 2026-12-10 20:19 UTC, so it has 4 of the 7 days. The closed test moved from dev to
 production on 2026-12-11.
 
 <!-- scorecard:summary -->
-| AWS, 2026-12-07 to 2026-12-13 (read 2026-12-14) | |
+| AWS, 2026-12-13 to 2026-12-19 (read 2026-12-20) | |
 |---|---|
-| Requests | 4,584 (dev 2,643, production 1,941) |
+| Requests | 1,109 (dev 379, production 730) |
 | Server errors (5xx) | 0 |
-| Under 250 ms | 97.5% (the target is 95%) |
-| Host CPU, dev | 3.5% average, 29.9% peak |
-| Host CPU, production | 3.4% average, 48.0% peak |
-| Alarms in `OK` | 20 of 20 on 2026-12-14 |
-| Nightly backups in S3, dev | 32 of 32 verified (2026-11-13 to 2026-12-14) |
-| Nightly backups in S3, production | 4 of 4 verified (2026-12-11 to 2026-12-14) |
-| AWS usage for the period | $5.04 |
+| Under 250 ms | 98.4% (the target is 95%) |
+| Host CPU, dev | 3.6% average, 27.7% peak |
+| Host CPU, production | 3.4% average, 38.9% peak |
+| Alarms in `OK` | 20 of 20 on 2026-12-20 |
+| Nightly backups in S3, dev | 26 of 26 verified (2026-11-19 to 2026-12-14) |
+| Nightly backups in S3, production | 10 of 10 verified (2026-12-11 to 2026-12-20) |
+| AWS usage for the period | $5.18 (the last day can still grow) |
 <!-- /scorecard:summary -->
 
-This table and the usage table below are generated from a [dated snapshot](../scripts/scorecard/README.md), and CI fails when the pages
-and the snapshot disagree. The detail behind the numbers:
+This table and the usage table below show the newest week. They are generated from a [dated snapshot](../scripts/scorecard/README.md), and
+CI fails when the pages and the snapshot disagree. Dev has no requests after 2026-12-14 because it was paused.
+
+The detail below was read on 2026-12-14, for 2026-12-07 to 2026-12-13:
 
 | Measure | Result |
 |---|---|
 | Uptime, dev (Route 53 HTTPS check on `/health`, 16 locations, and a 5-minute probe) | 99.98% of health-check samples healthy and 2,015 of 2,016 probes up; the one gap was on 2026-12-11. Dev's checks were removed on 2026-12-14 when it was set to pause itself, so this is the last week they cover |
 | Uptime, production | The Route 53 check was 100% healthy every day from 2026-12-11 to 2026-12-14 (91.2% on launch day, 2026-12-10, while the first deploys failed). One of the 864 probes from 2026-12-11 to 2026-12-13 failed, on 2026-12-13 at 06:15 UTC, during deploys to production at 06:01 and 06:19; the alarm needs two in a row, so it did not fire. I have not proven the deploys were the cause |
 | Host CPU (`t3.micro`) | Dev 3.5% average, 29.9% peak; production 3.4% average, 48.0% peak (both peaks on 2026-12-11) |
-| CPU credits | Dev never fell below 287.7 (full is 288). Production's ran out on launch day (the `cpu-credits-low` alarm fired for 55 minutes), had a daily minimum of 29.5 on 2026-12-11 and 214.4 on 2026-12-12, and stayed at or above 287.9 on 2026-12-13 |
+| CPU credits | Dev never fell below 287.7 (full is 288). Production's started at 0, as a new server's do, and only rose on launch day; the `cpu-credits-low` alarm fired until it passed 10, 55 minutes later (corrected 2026-12-20: this page used to say they ran out). It had a daily minimum of 29.5 on 2026-12-11 and 214.4 on 2026-12-12, and stayed at or above 287.9 on 2026-12-13 |
 | Instance and system status checks | 0 failures on both servers |
 | Requests (the API's own counts in CloudWatch) | 4,584 requests (dev 2,643, production 1,941), 0 server errors (5xx), 115 slower than 250 ms: 97.5% under 250 ms against a 95% target (dev 97.7%, production 97.2%) |
 | CloudWatch alarms | 20 alarms, all OK on 2026-12-14: 9 on dev (host checks, CPU credits and the six error-budget burn alarms) and 11 on production (those plus `app-down` and `backup-missing`). The only state changes since 2026-12-07 were production's three bring-up alarms above; no burn-rate alarm changed state. Dev's `app-down` and `backup-missing` alarms were removed on 2026-12-14 with its uptime checks |
 | Nightly backups | All 32 nights still in S3 on dev (2026-11-13 to 2026-12-14; backups expire after 30 days) and 4 of 4 on production (2026-12-11 to 2026-12-14), none missing. Every backup manifest since 2026-12-06 reads `checks=passed`: 51 on dev (which also backs up before each deploy and before pausing) and 28 on production |
-| Cost | $17.30 of usage from 2026-11-11 to 2026-12-13, about $0.52 a day, all covered by AWS credits; $0 paid against the budget ($20 then, $35 since 2026-12-13). The 7 days cost $5.04: EC2 compute $2.58, VPC (which carries the public IPv4 addresses) $1.22, EBS and other EC2 $0.53, CloudWatch $0.33, Route 53 $0.30, Cost Explorer queries $0.09. The last three days, with both servers, ran about $0.98 each, so about $29 a month at that rate with dev always on, which dev's new pausing should lower. I have not measured that yet |
+| Cost | $17.30 of usage from 2026-11-11 to 2026-12-13, about $0.52 a day, all covered by AWS credits; $0 paid against the budget ($20 then, $35 since 2026-12-13). The 7 days cost $5.04: EC2 compute $2.58, VPC (which carries the public IPv4 addresses) $1.22, EBS and other EC2 $0.53, CloudWatch $0.33, Route 53 $0.30, Cost Explorer queries $0.09. The last three days, with both servers, ran about $0.98 each, so about $29 a month at that rate with dev always on, which dev's new pausing has since lowered (see [the cost decision](#the-cost-decision)) |
 | Delivery pipeline (private repository, since 2026-12-07) | 72 push pipelines on `dev` and `main`: 41 deploys to dev and 22 to production succeeded, and the second and third production deploys failed (2026-12-10; the first and the fourth passed). 7 pipeline runs failed in total: the Trivy gate on fixable HIGH vulnerabilities (2 CI runs, 2026-12-07, fixed by upgrading the image's Alpine packages), the deploy over SSM on production (2 CI runs, 2026-12-10, the two deploys above) and a mobile typecheck on the ad banner commit (2 CI runs, 2026-12-11, a test mock's signature, fixed in the next commit). The seventh was the IaC scan step of the Infrastructure workflow on 2026-12-07; I have not written up its cause |
 
-Usage per day, counted from the API's own request metric (dev's figures include its demo traffic):
+Usage per day in the newest week, counted from the API's own request metric (dev's figures include its demo traffic):
 
 <!-- scorecard:usage -->
 | Day (UTC) | Dev requests | Production requests | Slower than 250 ms |
 |---|---|---|---|
-| 2026-12-07 | 660 | not live | 18 |
-| 2026-12-08 | 737 | not live | 15 |
-| 2026-12-09 | 982 | not live | 21 |
-| 2026-12-10 | 8 | 14 | 0 |
-| 2026-12-11 | 203 | 1,058 | 46 |
-| 2026-12-12 | 13 | 761 | 12 |
 | 2026-12-13 | 40 | 108 | 3 |
+| 2026-12-14 | 339 | 49 | 12 |
+| 2026-12-15 | no data | 350 | 2 |
+| 2026-12-16 | no data | 178 | 1 |
+| 2026-12-17 | no data | 5 | 0 |
+| 2026-12-18 | no data | 33 | 0 |
+| 2026-12-19 | no data | 7 | 0 |
 <!-- /scorecard:usage -->
 
-What this week says about the two SLOs, and what it cannot say, is in the
+The daily counts for 2026-12-07 to 2026-12-13, and what they can and cannot say about the two SLOs, are in the
 [SLO report](../projects/07-sre-reliability-lab/reports/futin-slo-2026-12-07_13.md).
 
 Production's database, counted in the verified backup taken at 2026-12-14 03:15 UTC (demo mode is refused there, so these
@@ -251,7 +253,7 @@ failed task were not exercised, production has no copy of it, and the pipeline d
 - **The next environment under load.** It was rehearsed once on dev with demo settings; HTTPS, sign-in, autoscaling,
   recovery from a failed task and a production copy are untested.
 - **Dev pausing itself, beyond one pause.** It is applied, paused and was woken once on 2026-12-14 (see above); the wake-up
-  from the private link has not been timed, and one pause says nothing about a week of them or about the cost saved. The
+  from the private link has not been timed, and dev stayed stopped from 2026-12-14 to 2026-12-20, so it has not shown how it behaves when used daily. The
   measured figures on this page were taken before it, with dev always on.
 - **The app on iPhone, and on more than one Android phone.** Version 6 opens and runs on one real Android phone and is in Google Play's closed test.
   Sign in with Google works with the real provider on the web in production (2026-12-12) but has not been tried on a
@@ -297,8 +299,9 @@ which is about $15 a month, so the estimate held. Production, a second server li
 about $0.98 a day. It is a deliberate first-deployment choice, scaled up once real users need the capacity:
 the image, settings and backups carry over unchanged when traffic justifies moving to ECS and RDS, and the conditions for
 that move are written down in advance; the environment to move to is now built and switched off. A $35 monthly budget and a cost anomaly monitor, both in Terraform, email me before
-spend drifts. Since 2026-12-14 dev is also set to stop when nobody uses it, which should lower its compute cost; I have not
-measured by how much. The $35 budget is confirmed in AWS, and no money has been paid against it: credits covered all $17.30
+spend drifts. Since 2026-12-14 dev is also set to stop when nobody uses it, which lowered the bill to about $0.69 a day
+on 2026-12-15 to 2026-12-17, against about $0.98 on 2026-12-12 and 2026-12-13 with both servers on. Dev was stopped for all of those three days, so that is the most
+pausing can save, not a typical week. The $35 budget is confirmed in AWS, and no money has been paid against it: credits covered all $17.30
 of usage to 2026-12-13.
 
 ## The product behind it

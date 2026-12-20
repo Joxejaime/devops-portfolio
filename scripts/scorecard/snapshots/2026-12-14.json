@@ -1,7 +1,7 @@
 {
   "read_on": "2026-12-14",
   "source": "transcribed",
-  "source_note": "Copied by hand on 2026-12-19 from showcase/4-fut-in.md, whose numbers were read from AWS on 2026-12-14. Not written by collect.py.",
+  "source_note": "Copied by hand on 2026-12-19 from showcase/4-fut-in.md, whose numbers were read from AWS on 2026-12-14. Not written by collect.py. The daily request counts matched a direct CloudWatch read on 2026-12-20.",
   "period": {"first_day": "2026-12-07", "last_day": "2026-12-13"},
   "requests": {
     "days": [

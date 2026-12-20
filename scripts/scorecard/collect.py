@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Read FutIn's numbers from AWS and write a dated snapshot for render.py.
 
-NOT YET RUN AGAINST AWS. Only its parsing is tested, on made-up responses.
+First run against AWS on 2026-12-20. The tests use made-up responses in the same shape.
 
     cp scripts/scorecard/config.example.json scripts/scorecard/config.json   # fill it in; git ignores it
     python3 scripts/scorecard/collect.py --profile <read-only profile>
 
 It calls the AWS CLI with the read operations in READ_ONLY and refuses anything else. Each run makes one Cost Explorer
-request, which AWS bills. The snapshot holds counts and dates only: no account id, instance id or bucket name.
+request, which AWS bills; the cost of the last day can still grow after it is read. The snapshot holds counts and dates only: no account id, instance id or bucket name.
 """
 
 from __future__ import annotations
@@ -63,11 +63,12 @@ def metric_query(name: str, namespace: str, metric: str, dimension: tuple[str, s
 
 def by_day(response: dict, name: str) -> dict[str, float]:
     """Daily values for one query id. A day with no data points is absent, which is not the same as zero."""
-    result = next((r for r in response["MetricDataResults"] if r["Id"] == name), None)
-    if result is None or result.get("StatusCode") != "Complete":
+    # The CLI joins the pages of a long read, so one id can appear several times: PartialData until a last Complete.
+    pages = [r for r in response["MetricDataResults"] if r["Id"] == name]
+    if not pages or pages[-1].get("StatusCode") != "Complete":
         raise CollectError(f"CloudWatch returned no complete result for '{name}'")
-    stamps = (datetime.fromisoformat(s.replace("Z", "+00:00")).astimezone(UTC) for s in result["Timestamps"])
-    return {f"{s:%Y-%m-%d}": v for s, v in zip(stamps, result["Values"], strict=True)}
+    points = [point for page in pages for point in zip(page["Timestamps"], page["Values"], strict=True)]
+    return {f"{datetime.fromisoformat(s.replace('Z', '+00:00')).astimezone(UTC):%Y-%m-%d}": v for s, v in points}
 
 
 def request_days(response: dict, days: list[str]) -> dict:

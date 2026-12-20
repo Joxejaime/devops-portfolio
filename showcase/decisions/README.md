@@ -8,7 +8,7 @@ numbers back to it. The capacity and cost model that goes with them is [here](..
 |---|---|---|
 | [0001](0001-one-host-per-environment.md) | One EC2 host per environment instead of ECS, a load balancer and a NAT gateway | Accepted; the next environment is built and switched off |
 | [0002](0002-verify-backups-by-restoring-them.md) | Restore every backup into a scratch database before it is uploaded | Accepted |
-| [0003](0003-dev-pauses-itself-when-idle.md) | The dev server stops itself when nobody uses it | Accepted; cost saving not yet measured |
+| [0003](0003-dev-pauses-itself-when-idle.md) | The dev server stops itself when nobody uses it | Accepted; saves at most about $0.29 a day |
 | [0004](0004-in-region-probe-for-app-down.md) | An in-region probe, not a Route 53 health check, drives the `app-down` alarm | Accepted |
 
 Format: context, decision, alternatives, consequences, and what would make me revisit it. A record that cannot say what

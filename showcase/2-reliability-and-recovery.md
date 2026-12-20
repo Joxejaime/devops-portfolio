@@ -51,7 +51,7 @@ that was refused and escalated rather than restored.
 ## Proven
 
 All three workflows run on GitHub and pass: 46 tests, an image build and HIGH/CRITICAL scan, and a compose-stack
-provider-outage drill for 05; 41 tests including live chaos experiments against the running demo service, plus
+provider-outage drill for 05; 43 tests including live chaos experiments against the running demo service, plus
 `promtool check rules`, for 07; and lint, playbook validation and the 93-test real-PostgreSQL suite for 08 (92 pass, 1
 skipped in CI). CI also runs 08's three recovery drills end to end on every change and keeps their postmortem drafts as
 build artifacts. In 05's CI drill the primary provider fails every call, all requests are still answered through the

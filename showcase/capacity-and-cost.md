@@ -12,6 +12,7 @@ stated. The derived figures are arithmetic on those inputs, shown so they can be
 | 2026-11-11 to 2026-12-13 (33 days, dev only until 2026-12-10) | $17.30 | about $0.52 |
 | 2026-12-07 to 2026-12-13 (7 days) | $5.04 | about $0.72 |
 | Last three days, dev and production both running | about $0.98 a day | about $29 a month |
+| 2026-12-15 to 2026-12-17, production running and dev stopped (read 2026-12-20) | $2.08 | about $0.69 |
 
 The 7-day $5.04, by line:
 
@@ -31,8 +32,12 @@ Per request it would be about $1.10 per thousand ($5.04 over 4,584 requests), bu
 traffic there is, and it would fall as traffic grows until the host runs out of CPU. The cost that moves with usage is zero
 until then. All of the $17.30 was covered by AWS credits, so nothing has been paid against the $35 budget.
 
-Not measured: what dev pausing itself saves ([0003](decisions/0003-dev-pauses-itself-when-idle.md)), and what the
-switched-off next environment costs while it is on. Both need data I do not have yet.
+**What pausing dev saves:** at most about $0.29 a day, or about $9 a month. That compares the three days above, when dev never ran, with
+2026-12-12 and 2026-12-13, when both servers did. About $0.25 of it is EC2 compute and the rest is mostly dev's removed health check.
+The disk and the public address are still billed while it is stopped. A week when dev is used would save less
+([0003](decisions/0003-dev-pauses-itself-when-idle.md)).
+
+Not measured: what the switched-off next environment costs while it is on.
 
 ## What load it has carried
 
@@ -53,9 +58,9 @@ fine" and "a group opens sign-up at the same minute", and I have not measured it
 
 ## Where the ceiling probably is
 
-1. **CPU credits, not request volume.** A `t3.micro` runs at a baseline and spends credits above it. Production ran out of
-   credits on its launch day (the daily minimum was 0.0) and the `cpu-credits-low` alarm fired for 55 minutes. I did not
-   isolate whether boot, image pulls or the first deploys used them. This is the signal to watch first.
+1. **CPU credits, not request volume.** A `t3.micro` runs at a baseline and spends credits above it. This is the signal
+   to watch first, but nothing has used it up yet: the `cpu-credits-low` alarm on launch day fired because a new server starts with 0
+   credits, not because load spent them (corrected 2026-12-20).
 2. **Sign-in and write bursts**, untested (above).
 3. **A single host.** One deploy shows about 7 s of 502; a stopped API is a full outage until restarted.
 
@@ -79,7 +84,7 @@ sign-in, under autoscaling or after a failed task, and production has no copy of
 ## Refresh
 
 The [scorecard](../scripts/scorecard/README.md) regenerates the main tables on the FutIn page and the README from a dated snapshot. This
-page is still written by hand: the check only catches some of the figures repeated here. Its collector has not run against AWS yet, so
-the date at the top is the age of every figure on this page.
+page is still written by hand: the check only catches some of the figures repeated here. Unless a line says
+otherwise, the date at the top is the age of every figure on this page.
 
 Back to the [portfolio README](../README.md).
