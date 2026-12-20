@@ -104,6 +104,10 @@ echo "== supply chain"
 run "actions SHA-pinned, dependencies ==" python3 -I scripts/check_supply_chain.py
 run "supply-chain guard mutation tests" in_dir scripts python3 -m unittest test_check_supply_chain
 
+echo "== scorecard"
+run "scorecard tests" in_dir scripts/scorecard python3 -m unittest test_scorecard
+run "pages agree with the newest snapshot" python3 scripts/scorecard/render.py --check
+
 echo "== schematics and workflows"
 if need mmdc "schematics compile"; then
   tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT

@@ -67,7 +67,7 @@ find them in this repository, so these are my reading of the evidence for the ow
 | Signal | Proposed threshold | Why this one |
 |---|---|---|
 | Production CPU credit balance | Trends down over a week and does not recover to near full (288) overnight | The binding resource on this instance type; the alarm already exists |
-| Latency SLO (95% under 250 ms) | A week's good ratio falls below 95%, or a latency burn-rate alarm fires | Real users feel it first; the alarms are deployed but have never fired |
+| Latency SLO (95% under 250 ms) | A week's good ratio falls below 95% | Real users feel it first. It has to be checked by hand: the deployed burn-rate alarms watch errors, not latency ([SLO report](../projects/07-sre-reliability-lab/reports/futin-slo-2026-12-07_13.md)) |
 | Deploy downtime | Users are active during deploy windows and the ~7 s of 502 gets reported | Moving off one host is the only fix |
 | Data loss tolerance | Losing up to a day of data (nightly backups) stops being acceptable | Point-in-time recovery needs RDS; more dumps would not give it |
 | Sign-in or write load test | Fails the target on the real server | Closes the biggest gap in the table above |
@@ -78,7 +78,8 @@ sign-in, under autoscaling or after a failed task, and production has no copy of
 
 ## Refresh
 
-When AWS can be read again, regenerate the inputs from CloudWatch, Cost Explorer and S3 rather than editing numbers by hand;
-the planned scorecard script does this. Until then the date at the top is the age of every figure here.
+The [scorecard](../scripts/scorecard/README.md) regenerates the main tables on the FutIn page and the README from a dated snapshot. This
+page is still written by hand: the check only catches some of the figures repeated here. Its collector has not run against AWS yet, so
+the date at the top is the age of every figure on this page.
 
 Back to the [portfolio README](../README.md).

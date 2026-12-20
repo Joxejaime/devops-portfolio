@@ -1,0 +1,45 @@
+name: 00 - Living scorecard
+
+# The measured tables are generated from a dated snapshot. This fails when a page disagrees with it or it is too old.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/scorecard/**"
+      - "showcase/**"
+      - "README.md"
+      - ".github/workflows/00-scorecard.yml"
+  pull_request:
+    paths:
+      - "scripts/scorecard/**"
+      - "showcase/**"
+      - "README.md"
+      - ".github/workflows/00-scorecard.yml"
+  schedule:
+    - cron: "17 6 * * 1" # weekly, so the numbers cannot go stale while nothing changes
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scorecard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scorecard:
+    name: Pages match a recent snapshot
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13"
+      - name: Tests (offline, no AWS)
+        working-directory: scripts/scorecard
+        run: python3 -m unittest test_scorecard -v
+      - name: Pages agree with the newest snapshot, and it is at most 30 days old
+        run: python3 scripts/scorecard/render.py --check --max-age 30

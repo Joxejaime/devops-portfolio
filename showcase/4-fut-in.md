@@ -61,6 +61,23 @@ CloudWatch, Route 53, Cost Explorer and S3, read on 2026-12-14 for the 7 days 20
 all week; production has run since 2026-12-10 20:19 UTC, so it has 4 of the 7 days. The closed test moved from dev to
 production on 2026-12-11.
 
+<!-- scorecard:summary -->
+| AWS, 2026-12-07 to 2026-12-13 (read 2026-12-14) | |
+|---|---|
+| Requests | 4,584 (dev 2,643, production 1,941) |
+| Server errors (5xx) | 0 |
+| Under 250 ms | 97.5% (the target is 95%) |
+| Host CPU, dev | 3.5% average, 29.9% peak |
+| Host CPU, production | 3.4% average, 48.0% peak |
+| Alarms in `OK` | 20 of 20 on 2026-12-14 |
+| Nightly backups in S3, dev | 32 of 32 verified (2026-11-13 to 2026-12-14) |
+| Nightly backups in S3, production | 4 of 4 verified (2026-12-11 to 2026-12-14) |
+| AWS usage for the period | $5.04 |
+<!-- /scorecard:summary -->
+
+This table and the usage table below are generated from a [dated snapshot](../scripts/scorecard/README.md), and CI fails when the pages
+and the snapshot disagree. The detail behind the numbers:
+
 | Measure | Result |
 |---|---|
 | Uptime, dev (Route 53 HTTPS check on `/health`, 16 locations, and a 5-minute probe) | 99.98% of health-check samples healthy and 2,015 of 2,016 probes up; the one gap was on 2026-12-11. Dev's checks were removed on 2026-12-14 when it was set to pause itself, so this is the last week they cover |
@@ -76,6 +93,7 @@ production on 2026-12-11.
 
 Usage per day, counted from the API's own request metric (dev's figures include its demo traffic):
 
+<!-- scorecard:usage -->
 | Day (UTC) | Dev requests | Production requests | Slower than 250 ms |
 |---|---|---|---|
 | 2026-12-07 | 660 | not live | 18 |
@@ -85,6 +103,10 @@ Usage per day, counted from the API's own request metric (dev's figures include 
 | 2026-12-11 | 203 | 1,058 | 46 |
 | 2026-12-12 | 13 | 761 | 12 |
 | 2026-12-13 | 40 | 108 | 3 |
+<!-- /scorecard:usage -->
+
+What this week says about the two SLOs, and what it cannot say, is in the
+[SLO report](../projects/07-sre-reliability-lab/reports/futin-slo-2026-12-07_13.md).
 
 Production's database, counted in the verified backup taken at 2026-12-14 03:15 UTC (demo mode is refused there, so these
 are real accounts): 20 accounts, 8 groups, 9 matches, 18 sign-ups and 8 guest places, and no ratings yet. It started
@@ -294,5 +316,7 @@ These are the app's own features, listed for context. The operations work above 
 | Privacy by design | Profile photos are small, stored in the database (so backups cover them) and visible only to people who share a group. Share cards are drawn on the phone and show only the player's own numbers; the predicted win chance used for balancing is never shown or returned |
 
 `TypeScript` `Fastify` `PostgreSQL` `Expo` `Docker Compose` `Caddy` `Terraform` `AWS` `GitHub Actions` `SLOs`
+
+More on this: [decision records](decisions/README.md) and the [capacity and cost model](capacity-and-cost.md).
 
 Back to the [portfolio README](../README.md).

@@ -11,4 +11,14 @@ the reading view: what the project does, how it is built, and what has actually 
 | **3** | [Developer platform](3-developer-platform.md) | 06 | A paved road: one command produces a service that already meets the rules |
 | **4** | [FutIn (applied)](4-fut-in.md) | 01 · 02 · 04 · 07 · 08 | A real product on AWS using these practices: Terraform, keyless deploys, verified backups, alarms and measured uptime |
 
+Behind FutIn, the reasoning and the numbers:
+
+- [Decision records](decisions/README.md): four choices, what each one cost and what would change it.
+- [Capacity and cost model](capacity-and-cost.md): what it costs, what load it has carried and where the ceiling probably is.
+- [SLO report](../projects/07-sre-reliability-lab/reports/futin-slo-2026-12-07_13.md): a week of real traffic against the objectives, and
+  what the alarms cannot see at this volume.
+- [drpilot against a real postmortem](../projects/08-disaster-recovery-autopilot/postmortems/evaluations/futin-2026-12-10.md): what the
+  automated draft got right and wrong.
+- [Living scorecard](../scripts/scorecard/README.md): how the measured tables are generated and checked.
+
 All eight component workflows run on GitHub. Each page says what is proven and what is not.

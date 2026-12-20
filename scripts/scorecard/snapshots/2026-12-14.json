@@ -1,0 +1,28 @@
+{
+  "read_on": "2026-12-14",
+  "source": "transcribed",
+  "source_note": "Copied by hand on 2026-12-19 from showcase/4-fut-in.md, whose numbers were read from AWS on 2026-12-14. Not written by collect.py.",
+  "period": {"first_day": "2026-12-07", "last_day": "2026-12-13"},
+  "requests": {
+    "days": [
+      {"day": "2026-12-07", "dev": 660, "production": null, "slow": 18},
+      {"day": "2026-12-08", "dev": 737, "production": null, "slow": 15},
+      {"day": "2026-12-09", "dev": 982, "production": null, "slow": 21},
+      {"day": "2026-12-10", "dev": 8, "production": 14, "slow": 0},
+      {"day": "2026-12-11", "dev": 203, "production": 1058, "slow": 46},
+      {"day": "2026-12-12", "dev": 13, "production": 761, "slow": 12},
+      {"day": "2026-12-13", "dev": 40, "production": 108, "slow": 3}
+    ],
+    "server_errors": 0
+  },
+  "cpu_percent": {
+    "dev": {"average": 3.5, "peak": 29.9},
+    "production": {"average": 3.4, "peak": 48.0}
+  },
+  "alarms": {"total": 20, "ok": 20},
+  "backups_verified": {
+    "dev": {"nights": 32, "verified": 32, "first": "2026-11-13", "last": "2026-12-14"},
+    "production": {"nights": 4, "verified": 4, "first": "2026-12-11", "last": "2026-12-14"}
+  },
+  "cost_usd": {"period_total": 5.04}
+}
