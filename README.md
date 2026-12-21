@@ -85,14 +85,14 @@ developer account first. The source code is private. The architecture, the decis
 | Uptime (Route 53 HTTPS check, 16 locations) | Dev: 99.98% of samples healthy. Production: 100% healthy from 2026-12-11 (91.2% on launch day, 2026-12-10) |
 | Cost | $17.30 of usage in 33 days: about $0.52 a day, and about $0.98 a day with both servers. AWS credits paid all of it. Dev now pauses when idle, which saves at most about $0.29 a day |
 | Alarms that have fired | The three alarms of production, at its start on 2026-12-10. No burn-rate alarm has fired |
-| Outage drill, 2026-11-30 | The alarm started after 8 min 6 s. The site was back about 5 s after the API restart |
+| Outage drill, 2026-11-30 | The alarm started after 8 min 6 s. The site was back about 5 s after the API restart. Since 2026-12-21 production checks every minute; that is not measured yet |
 | Lost dev server, 2026-12-21 | Rebuilt four times. Before the fixes: scripts 15:32, Ansible 36:34 (with 2 manual restores). After the fixes: scripts 12:52, Ansible 7:50 (no manual fix) ([the four runs](projects/02-aws-terraform-platform/docs/futin-drill-2026-12-21.md)) |
 | Load test, 2026-11-30 | About 113,000 requests, 0 errors, p99 25 ms (only low-cost read routes) |
 | Tests | 361 API and 229 mobile. CI passed on `dev` on 2026-12-14 |
 | Pen test, 2026-12-08 (production stack on a development PC, not AWS) | 119 of 119 attacks blocked (sign-in, access between groups, injection, uploads, races, exposure), 0 server errors |
 
 **Not proven yet:** request numbers at real scale (1,109 requests in a week across both environments), an alarm for an
-outage that affected users, production with a larger group of users, and the app on iPhone and on more than one Android phone.
+outage that affected users, the detection time of the faster outage alarm (live in production since 2026-12-21, not measured), production with a larger group of users, and the app on iPhone and on more than one Android phone.
 
 → [The full FutIn page: my DevOps work, all the evidence, the cost decision, what CI and the first deploy found, and what is not proven](showcase/4-fut-in.md)
 

@@ -138,6 +138,8 @@ design is a page within 5 to 10 minutes. It held:
 
 Total user-visible outage: 9 min 23 s. No data lost, because PostgreSQL kept running. Almost all of that time is waiting for
 the second probe: a faster page would mean a probe every minute or an alarm on one failure, at the price of more false pages.
+Since about 20:12 UTC on 2026-12-21, production's probe runs every minute, tries again 5 s after a failed check, and
+`app-down` fires on one failed run (both tries failed). The new detection time is not measured yet.
 
 **Load.** A 90-second read-only test of two public routes, through Caddy, sent about 113,000 requests at up to 1,365 a
 second with 0 errors and a p99 of 25 ms at 12 clients. CloudWatch counted the same traffic, and CPU peaked at about 75%
@@ -166,7 +168,7 @@ compares row counts with the backup, per-task timings, and unlimited CPU credits
 the scripts re-running CI (6:29) against the runbook deploying the image already built (41 s), not Ansible itself.
 
 **What this does not prove.** One run each, on dev only, with a small database. Detection, with a probe added to dev for the drills that checked every minute, missed its 2-minute target in
-every run (2:16 at best); production probes every 5 minutes and needs 2 failures, about 10 minutes by design. Health
+every run (2:16 at best); production then probed every 5 minutes and needed 2 failures, about 10 minutes by design (faster since 2026-12-21, not measured). Health
 answered before the data was back. A real failure would restore the nightly backup,
 up to 24 hours old.
 
