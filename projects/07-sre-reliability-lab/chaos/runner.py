@@ -20,7 +20,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from collections import deque
+from collections import Counter, deque
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -35,9 +35,24 @@ EXIT_HELD, EXIT_FAILED, EXIT_ABORTED, EXIT_PRECONDITION = 0, 1, 2, 3
 
 @dataclass(frozen=True)
 class Sample:
-    t: float
+    t: float  # when the request was sent, so a timeout counts in the phase that caused it
     ok: bool
     latency: float
+    error: str = ""
+
+
+def error_kind(exc: BaseException) -> str:
+    """Name a failed request. urllib wraps connect errors in URLError, so a connect timeout and a read timeout differ."""
+    if isinstance(exc, urllib.error.HTTPError):
+        return f"HTTP {exc.code}"
+    if isinstance(exc, urllib.error.URLError):
+        reason = exc.reason
+        return "connect timeout" if isinstance(reason, TimeoutError) else f"connect: {type(reason).__name__}"
+    return "read timeout" if isinstance(exc, TimeoutError) else type(exc).__name__
+
+
+def error_kinds(samples: list[Sample]) -> dict[str, int]:
+    return dict(Counter(s.error for s in samples if not s.ok).most_common())
 
 
 @dataclass(frozen=True)
@@ -75,23 +90,34 @@ class Traffic:
     def __init__(self, url: str, rps: float, timeout: float = 5.0):
         self.url, self.rps, self.timeout = url, rps, timeout
         self.samples: deque[Sample] = deque()
+        self._in_flight: set[float] = set()
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
     def _one(self) -> None:
-        started = time.monotonic()
+        started, error = time.monotonic(), ""
+        with self._lock:
+            self._in_flight.add(started)
         try:
             with urllib.request.urlopen(self.url, timeout=self.timeout) as resp:  # noqa: S310
                 resp.read()
                 ok = 200 <= resp.status < 400
-        except urllib.error.HTTPError:
-            ok = False
-        except Exception:  # noqa: BLE001
-            ok = False
-        done = time.monotonic()
+                error = "" if ok else f"HTTP {resp.status}"
+        except Exception as exc:  # noqa: BLE001
+            ok, error = False, error_kind(exc)
         with self._lock:
-            self.samples.append(Sample(done, ok, done - started))
+            self._in_flight.discard(started)
+            self.samples.append(Sample(started, ok, time.monotonic() - started, error))
+
+    def settle(self, sent_before: float) -> None:
+        """Wait until every request sent before ``sent_before`` has an outcome (at most one timeout)."""
+        deadline = time.monotonic() + self.timeout + 1
+        while time.monotonic() < deadline:
+            with self._lock:
+                if not any(t < sent_before for t in self._in_flight):
+                    return
+            time.sleep(0.05)
 
     def _run(self) -> None:
         with ThreadPoolExecutor(max_workers=max(8, int(self.rps * 3))) as pool:
@@ -168,6 +194,12 @@ def server_bad_ratio(before: dict, after: dict, route: str, sli: str, slow_ms: f
     return None if total <= 0 else bad / total
 
 
+def server_requests(before: dict, after: dict, route: str) -> int:
+    """Requests the service itself answered on ``route`` between two scrapes."""
+    mine = [(key, v) for key, v in after.items() if key[0] == "http_requests_total" and dict(key[1]).get("route") == route]
+    return round(sum(v - before.get(key, 0.0) for key, v in mine))
+
+
 def run_experiment(scenario: dict, log=print) -> dict:
     target = scenario["target"]
     base = target["base_url"].rstrip("/")
@@ -219,11 +251,15 @@ def run_experiment(scenario: dict, log=print) -> dict:
                 aborted = True
                 log(f"ABORT        : error ratio {window.error_ratio:.2f} exceeded {ab['error_ratio_above']}")
                 break
-        t_clear = time.monotonic()
         scrape_after = scrape(base)
         admin(base, token, {"reset": True})
+        t_clear = time.monotonic()  # after the reset returns: requests sent before it may still see the fault
+        traffic.settle(t_clear)
+        if control:
+            control.settle(t_clear)
         during = compute_stats(traffic.since(t_inject, t_clear), slow_ms)
         report["phases"]["injection"] = {**during.as_dict(), "seconds": round(t_clear - t_inject, 1), "aborted": aborted}
+        report["error_kinds"] = {"injection": error_kinds(traffic.since(t_inject, t_clear))}
         log(f"during fault : {report['phases']['injection']}")
         server_signal = server_bad_ratio(scrape_before, scrape_after, target["path"], sli, slow_ms)
         report["server_side_sli_bad_ratio"] = None if server_signal is None else round(server_signal, 4)
@@ -231,7 +267,12 @@ def run_experiment(scenario: dict, log=print) -> dict:
         control_ok = True
         if control:
             control_stats = compute_stats(control.since(t_inject, t_clear), slow_ms)
-            report["phases"]["control_during_fault"] = {**control_stats.as_dict(), "path": control_path}
+            report["phases"]["control_during_fault"] = {
+                **control_stats.as_dict(),
+                "path": control_path,
+                "served_by_service": server_requests(scrape_before, scrape_after, control_path),
+            }
+            report["error_kinds"]["control_during_fault"] = error_kinds(control.since(t_inject, t_clear))
             control_ok = control_stats.n > 0 and control_stats.error_ratio <= ss["max_error_ratio"]
             log(f"control route: {report['phases']['control_during_fault']}")
 
@@ -327,6 +368,21 @@ def to_markdown(report: dict) -> str:
         lines += [
             "",
             f"Server-side SLI bad-event ratio during the fault (from the service's own `/metrics`): **{server_ratio:.1%}**.",
+        ]
+    kinds = report.get("error_kinds", {})
+    if any(kinds.values()):
+        lines += ["", "Client errors by kind (by the phase in which the request was sent):"]
+        for key, label in (("injection", "during the fault"), ("control_during_fault", "control route during the fault")):
+            if kinds.get(key):
+                lines.append(f"- {label}: " + ", ".join(f"{k} {n}" for k, n in kinds[key].items()))
+    control = p.get("control_during_fault", {})
+    if "served_by_service" in control:
+        lines += [
+            "",
+            f"The service itself answered {control['served_by_service']} `{control['path']}` requests during the fault; the "
+            f"client sent {control['n']} and {round(control['n'] * control['error_ratio'])} of them failed. The service times a "
+            "request from the start of its handler, so time spent before that (network, Docker, the listen queue) "
+            "is not in its count of slow requests.",
         ]
     if "recovery" in p:
         rec = p["recovery"]["recovered_after_seconds"]

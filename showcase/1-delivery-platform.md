@@ -1,8 +1,10 @@
 # 1 · Delivery platform
 
+*Reading order: [FutIn](4-fut-in.md) → **1 · Delivery platform** → [2 · Reliability and recovery](2-reliability-and-recovery.md) → [3 · Developer platform](3-developer-platform.md) · [Portfolio home](../README.md)*
+
 **One service, `release-tracker`, followed from a commit to an on-call page.** It is built and signed by a
 pipeline that refuses to ship a vulnerable image. It is designed for a multi-AZ AWS platform deployed without stored
-cloud keys (the Terraform and OIDC deploy role are applied and running on AWS in [FutIn](../README.md#4--applied-futin-private-product-deployed)), reaches clusters only through reviewed pull requests, and is watched against
+cloud keys (the Terraform and OIDC deploy role are applied and running on AWS in [FutIn](../README.md#futin-the-live-product)), reaches clusters only through reviewed pull requests, and is watched against
 error-budget SLOs.
 
 Built from [01](../projects/01-secure-cicd-pipeline) · [02](../projects/02-aws-terraform-platform) ·
@@ -16,7 +18,7 @@ All four workflows run on GitHub and pass.
 
 - **01** — lint, tests, hadolint, gitleaks, image build, container smoke test, Trivy gate, SBOM, GHCR publish by digest, cosign keyless signature, provenance attestation
 - **02** — `fmt`, module wiring check, `init` and `validate` for bootstrap, dev, dev-host and prod, 22 `terraform test` runs on all three modules (mocked provider), ansible-lint and Molecule on the Ansible roles, TFLint, Checkov with its first 21 findings triaged and each skip justified in the code
-- **02 on AWS** — applied and running in [FutIn](../README.md#4--applied-futin-private-product-deployed)'s AWS account, adjusted to what it needs today: the VPC module, the
+- **02 on AWS** — applied and running in [FutIn](../README.md#futin-the-live-product)'s AWS account, adjusted to what it needs today: the VPC module, the
   state and OIDC bootstrap and the keyless deploy role, with every push to its `dev` branch deployed through them.
   One server takes the place of the ECS service and multi-AZ layout until its scale-up conditions are met
 - **02, production layout** — applied to a real AWS account on 2026-12-20, tested and deleted: three zones, HTTPS, a rollout, an automatic
@@ -55,3 +57,7 @@ because `kind load` stores an image without its registry digest name. The job no
 | **Run** · [02](../projects/02-aws-terraform-platform) | Terraform modules for a multi-AZ VPC and ECS Fargate behind an ALB, separate dev and prod, remote state with locking, plan on pull request and apply behind an environment approval using GitHub OIDC | One shared NAT gateway in dev against one per AZ in prod; OIDC instead of access keys; why the task role starts with no permissions |
 | **Deploy** · [03](../projects/03-k8s-gitops) | Kustomize base with dev and prod overlays, Argo CD auto-syncing dev and waiting for a human on prod, Pod Security `restricted`, default-deny networking, and a policy checker with tests that prove it rejects bad manifests | Why dev self-heals but prod waits; rollback as a reverted pull request; mutation tests on every policy rule |
 | **Observe** · [04](../projects/04-observability-slo) | Multi-window burn-rate alerts at 14.4x, 6x, 3x and 1x generated from one SLO file, Alertmanager routing and inhibition, dashboards as code, logs linked to traces, runbooks, a postmortem template and a game-day plan | Why two windows per alert; what inhibition prevents; why a runbook link rides on every page |
+
+---
+
+Next: [2 · Reliability and recovery](2-reliability-and-recovery.md) · [All pages](README.md)

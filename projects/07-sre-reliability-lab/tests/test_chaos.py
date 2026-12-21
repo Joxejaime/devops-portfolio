@@ -1,4 +1,5 @@
 import json
+import socket
 import sys
 import threading
 import unittest
@@ -101,6 +102,29 @@ class RunnerHelperTests(unittest.TestCase):
         self.assertAlmostEqual(runner.server_bad_ratio(before, after, "/checkout", "availability", 300), 0.30)
         self.assertAlmostEqual(runner.server_bad_ratio(before, after, "/checkout", "latency", 300), 0.80)
         self.assertIsNone(runner.server_bad_ratio(before, before, "/checkout", "availability", 300))
+        self.assertEqual(runner.server_requests(before, after, "/checkout"), 100)
+        self.assertEqual(runner.server_requests(before, after, "/catalog"), 0)
+
+    def test_errors_are_named_and_counted_when_sent(self):
+        silent = socket.create_server(("127.0.0.1", 0))  # accepts connections, never answers
+        self.addCleanup(silent.close)
+        closed = socket.create_server(("127.0.0.1", 0))
+        closed_port = closed.getsockname()[1]
+        closed.close()
+        base, _ = DemoServiceFixture.start(self)
+        for url, kind in (
+            (f"http://127.0.0.1:{silent.getsockname()[1]}/", "read timeout"),
+            (f"http://127.0.0.1:{closed_port}/", "connect: ConnectionRefusedError"),
+            (base + "/nope", "HTTP 404"),
+        ):
+            traffic = runner.Traffic(url, rps=1, timeout=0.5)
+            sent = runner.time.monotonic()
+            threading.Thread(target=traffic._one).start()
+            traffic.settle(sent + 0.2)  # returns once the request has failed, not before
+            [sample] = traffic.samples
+            self.assertEqual((sample.ok, sample.error), (False, kind))
+            self.assertLess(sample.t, sent + 0.2)  # stamped when sent, not when it failed
+        self.assertEqual(runner.error_kind(urllib.error.URLError(TimeoutError())), "connect timeout")
 
 
 class ExperimentTests(DemoServiceFixture):
@@ -133,6 +157,9 @@ class ExperimentTests(DemoServiceFixture):
         self.assertTrue(all(report["checks"].values()))
         self.assertGreater(report["phases"]["injection"]["error_ratio"], 0.2)
         self.assertEqual(report["phases"]["control_during_fault"]["error_ratio"], 0.0)
+        control = report["phases"]["control_during_fault"]
+        self.assertAlmostEqual(control["served_by_service"], control["n"], delta=2)  # the service saw what the client sent
+        self.assertEqual(list(report["error_kinds"]["injection"]), ["HTTP 500"])
         self.assertTrue(report["projection"]["if_sustained"]["FastBurn"]["fires"])
         self.assertEqual(state.faults["/checkout"]["error_rate"], 0.0)  # left clean
         self.assertIn("## Checks", runner.to_markdown(report))

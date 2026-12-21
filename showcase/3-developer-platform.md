@@ -1,5 +1,7 @@
 # 3 · Developer platform
 
+*Reading order: [FutIn](4-fut-in.md) → [1 · Delivery platform](1-delivery-platform.md) → [2 · Reliability and recovery](2-reliability-and-recovery.md) → **3 · Developer platform** · [Portfolio home](../README.md)*
+
 **Make the secure, reliable path the easiest path, and make deviations visible.** A developer runs one
 command and gets a production-shaped service: code, tests, a hardened container, Kubernetes manifests, a CI
 pipeline and a runbook. The guardrails are code, so the same rules that shape a new service also audit an old
@@ -49,3 +51,7 @@ OPA, Kyverno or Conftest at scale.
 The registry (`ghcr.io/joxejaime`) and the generated `CODEOWNERS` owner (`@Joxejaime`) default to this personal
 account. GitHub team handles (`@org/team`) only exist inside an organization, so inside one you would scaffold
 with `--code-owner @<org>/<team>` and `--registry` pointing at the organization's registry.
+
+---
+
+End of the reading order. Back to the [portfolio home](../README.md) or the [list of pages](README.md).

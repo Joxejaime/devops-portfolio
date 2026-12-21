@@ -1,4 +1,6 @@
 > Run on 2026-12-21 at about 00:35 UTC from my machine, over the internet, against the demo service on a `t3.small` in AWS `us-east-2` (02's [server drill](../../02-aws-terraform-platform/docs/dev-host-drill.md)), not on localhost. Unedited output of `chaos/runner.py`, with only the admin token changed.
+>
+> Later on 2026-12-21, a code audit found that this version of the runner filed a request under the time it finished, and marked the end of the fault before the "clear" command returned. So the "After clearing" row includes requests of the fault phase. The "During fault" and control rows are not affected by this. The runner is fixed; see [On AWS](../README.md#on-aws).
 
 # Chaos experiment: checkout-latency-injection
 
