@@ -182,7 +182,7 @@ I claim nothing that has not run. Each component README has its own table of wha
 
 - **[01](projects/01-secure-cicd-pipeline) Secure CI/CD.** The Trivy gate found four fixable HIGH CVEs on its first run.
   The image is published by digest, with a keyless cosign signature and provenance.
-  *Ran on:* GitHub Actions. FutIn uses the same gate structure. A GitLab CI port of the same gates ran job by job on
+  *Ran on:* GitHub Actions. FutIn uses the same gate structure. To test that the pipeline can move to another CI tool without losing a gate, a GitLab CI port ran job by job on
   my machine ([details](projects/01-secure-cicd-pipeline#verification-status)). *Not proven yet:* the port on GitLab itself.
 - **[02](projects/02-aws-terraform-platform) AWS platform.** The keyless OIDC deploy and the plan/apply pipeline are
   applied to a real AWS account (changed for FutIn). 22 `terraform test` runs pass. Ansible roles configure a single
