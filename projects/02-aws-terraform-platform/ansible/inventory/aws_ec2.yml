@@ -1,11 +1,15 @@
 # Finds the server by its Name tag, so a replacement needs no change here, and reaches it through Session Manager:
 # no SSH key and no open port 22.
 #
-# WRITTEN, NOT YET RUN against a real server. Needs, on the machine that runs Ansible:
+# Run on AWS on 2026-12-21 (docs/dev-host-drill.md). Needs, on the machine that runs Ansible:
 #   - AWS credentials from the normal chain, AWS_REGION, and the session-manager-plugin binary
 #   - ANSIBLE_SSM_BUCKET: a bucket WITHOUT versioning that the connection uses to pass files (do not use the snapshot
 #     bucket: it is versioned, so passed files would stay in its history)
 plugin: amazon.aws.aws_ec2
+# Only the region in AWS_REGION. Without this the plugin reads every region, and one region that refuses
+# DescribeInstances (an organization policy, for example) makes the whole inventory fail.
+regions:
+  - "{{ lookup('env', 'AWS_REGION') }}"
 filters:
   tag:Name: release-tracker-dev-host # envs/dev-host; production is not listed, so this can never touch it
   instance-state-name: running

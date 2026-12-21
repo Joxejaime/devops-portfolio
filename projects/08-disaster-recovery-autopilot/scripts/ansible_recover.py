@@ -84,7 +84,8 @@ def main(argv: list[str]) -> int:
     env = {
         **os.environ,
         "ANSIBLE_CONFIG": str(ANSIBLE_DIR / "ansible.cfg"),
-        "ANSIBLE_STDOUT_CALLBACK": "ansible.posix.json",
+        "ANSIBLE_STDOUT_CALLBACK": "ansible.posix.json",  # holds each task's start and end already
+        "ANSIBLE_CALLBACKS_ENABLED": "ansible.posix.json",  # not ansible.cfg's profile_tasks, which would print into the JSON
         "ANSIBLE_NOCOLOR": "1",
     }
     try:

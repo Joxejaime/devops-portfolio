@@ -30,7 +30,8 @@ faults against a live demo service and writes a game-day report.
 
 **Measured:** a 5% error rate held for 30 minutes pages after 18 minutes, having already spent 2.2% of the
 monthly budget. The delay is the price of the one-hour window and is worth defending rather than hiding — it
-is what stops a blip from waking someone. Both game-day hypotheses held. The reports also record flaws found
+is what stops a blip from waking someone. Both game-day hypotheses held on localhost. Against a server on AWS (2026-12-21) the latency one failed: a slow `/checkout`
+also failed 11.8% of `/catalog` requests, and the cause is not yet found. The reports also record flaws found
 in the chaos runner itself, including an untested blast-radius claim and a "recovery time" that was really
 just the window length.
 
@@ -45,16 +46,17 @@ It deliberately refuses to guess. Root cause, plain-language impact and action-i
 explicit `TODO (human)` sections, because an automated postmortem that invents a root cause is confident
 fiction.
 
-**Measured:** 101 tests (100 pass, 1 skipped on GitHub's runners, which cannot bind IPv6 loopback) against a real PostgreSQL 16 server, and three disaster-recovery drills whose
+**Measured:** 104 tests (103 pass, 1 skipped on GitHub's runners, which cannot bind IPv6 loopback) against a real PostgreSQL 16 server, and three disaster-recovery drills whose
 postmortem drafts are committed — a clean restore, a poisoned backup that was skipped, and a rotted backup
 that was refused and escalated rather than restored. A fourth drill loses [the whole server](../projects/08-disaster-recovery-autopilot#losing-the-whole-server):
-02's Ansible roles rebuild it and the data comes back from a snapshot, on containers rather than on AWS.
+02's Ansible roles rebuild it and the data comes back from a snapshot, on containers in CI, and once by hand on AWS
+([381 s](../projects/02-aws-terraform-platform/docs/dev-host-drill.md)).
 
 ## Proven
 
 All three workflows run on GitHub and pass: 52 tests, an image build and HIGH/CRITICAL scan, and a compose-stack
 provider-outage drill for 05; 43 tests including live chaos experiments against the running demo service, plus
-`promtool check rules`, for 07; and lint, playbook validation and the 101-test real-PostgreSQL suite for 08 (100 pass, 1
+`promtool check rules`, for 07; and lint, playbook validation and the 104-test real-PostgreSQL suite for 08 (103 pass, 1
 skipped in CI). CI also runs 08's three recovery drills end to end on every change and keeps their postmortem drafts as
 build artifacts. In 05's CI drill the primary provider fails every call, all requests are still answered through the
 fallback, `PrimaryProviderCircuitOpen` fires 65 s after the fault and resolves after recovery. The 180-request run quoted
@@ -62,10 +64,14 @@ above was the first, local run, and its evidence is committed.
 
 **On AWS:** 08 runs in [FutIn](../README.md#4--applied-futin-private-product-deployed)'s AWS account, adjusted to one server per environment: the restore-and-verify backups run as shell
 scripts every night, upload to S3 and raise a CloudWatch alarm if no verified backup arrives for 26 hours, and a
-restore drill from the S3 copy has passed on the server. Read on 2026-12-14: all 32 nightly backups still in S3 are verified on dev (2026-11-13 to 2026-12-14, kept 30 days) and 4 of 4 on production (since 2026-12-11), none missing. The same drill, run by hand on production that day, matched exact row counts for 19 tables, with a 2 s restore. 05's Terraform (ECS Fargate, ALB, autoscaling) is planned for FutIn once it reaches 5,000 users.
+restore drill from the S3 copy has passed on the server. Read on 2026-12-20: all 26 nightly backups still in S3 are verified on dev (2026-11-19 to 2026-12-14, when dev was set to pause; kept 30 days) and 10 of 10 on production (2026-12-11 to 2026-12-20), none missing. The same drill, run by hand on production on 2026-12-14, matched exact row counts for 19 tables, with a 2 s restore. 05's Terraform (ECS Fargate, ALB, autoscaling) is planned for FutIn once it reaches 5,000 users.
 
 ## Not proven
 
-Rebuilding a server with Ansible has run on containers only, never on AWS. CI syntax-checks 08's alert rules with `promtool check rules`, which proves they parse, not that they fire correctly. 07's
+Rebuilding a server with Ansible has passed once on a real product, on dev only. FutIn lost its dev server four times on 2026-12-21,
+with and without Ansible, before and after fixes ([the drills](../projects/02-aws-terraform-platform/docs/futin-drill-2026-12-21.md)). Its copy of the
+roles first skipped the restore on seeded demo data and still reported success. After fixes it had the data back and checked 7:50
+after the failure, with no manual fix, against 12:52 for FutIn's scripts on the same setup. Most of that gap is the scripts
+redeploying through the whole CI pipeline, not Ansible, and each figure is one run. drpilot has not driven a rebuild on AWS. CI syntax-checks 08's alert rules with `promtool check rules`, which proves they parse, not that they fire correctly. 07's
 rules do fire: since 2026-12-20 CI holds each fault for 15 minutes, and the pages reached Alertmanager after 159 s (errors) and
 138 s (latency) with two minutes of history, and after 223 s and 339 s with an hour of it. The pager is a placeholder.

@@ -2,8 +2,10 @@
 
 take          validate the live data, pg_dump it, restore the dump into a scratch database to prove it
               restores and to measure what is inside it, then upload dump and manifest
-restore       newest snapshot first: checksum it, restore it into a scratch database, validate it against its
-              manifest; the first that passes is restored over the live database and validated again
+restore       newest snapshot first (or only the one named): checksum it, restore it into a scratch database,
+              validate it against its manifest; the first that passes is restored over the live database and
+              validated again. Naming one matters when a newer snapshot may hold wrong data that still passes.
+read_manifest what a snapshot recorded, without downloading its dump (to compare live data with it)
 restore_test  the same proof on the newest snapshot, without touching live data, with timings
 """
 
@@ -106,6 +108,26 @@ def fetch(store: Store, name: str, directory: Path) -> tuple[dict, Path]:
     return manifest, dump
 
 
+def read_manifest(store: Store, name: str = "newest") -> dict:
+    """The manifest of the named snapshot, or of the newest one."""
+    names = snapshot_names(store)
+    if not names:
+        raise RecoveryError(f"no snapshots found in {store}")
+    if name == "newest":
+        name = names[0]
+    elif check_name(name) not in names:
+        raise RecoveryError(f"no snapshot named {name} in {store}")
+    with tempfile.TemporaryDirectory(prefix="manifest-") as tmp:
+        path = Path(tmp) / f"{name}{MANIFEST_SUFFIX}"
+        store.get(path.name, path)
+        try:
+            manifest = json.loads(path.read_text())
+            manifest["tables"]  # noqa: B018  (must exist)
+        except (ValueError, KeyError, TypeError) as err:
+            raise RecoveryError(f"manifest of {name} unreadable ({err.__class__.__name__})") from err
+    return manifest
+
+
 def _created(manifest: dict) -> datetime:
     return datetime.fromisoformat(manifest["created_at"].replace("Z", "+00:00"))
 
@@ -124,11 +146,16 @@ def _prove(store: Store, name: str, url: str, directory: Path) -> tuple[dict, Pa
     return manifest, dump
 
 
-def restore(url: str, store: Store, clock: Callable[[], datetime] = utcnow, log: Log = print) -> dict:
-    """Restore the newest snapshot that proves itself over the live database. Returns facts for the postmortem."""
+def restore(url: str, store: Store, name: str | None = None, clock: Callable[[], datetime] = utcnow, log: Log = print) -> dict:
+    """Restore the newest snapshot that proves itself over the live database, or only the one named.
+    Returns facts for the postmortem."""
     names = snapshot_names(store)
     if not names:
         raise RecoveryError(f"no snapshots found in {store}")
+    if name is not None:
+        if check_name(name) not in names:
+            raise RecoveryError(f"no snapshot named {name} in {store}")
+        names = [name]
     skipped: list[str] = []
     with tempfile.TemporaryDirectory(prefix="restore-") as tmp:
         for name in names:

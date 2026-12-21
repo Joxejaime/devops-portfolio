@@ -1,6 +1,12 @@
 restore_app_dir: /opt/release-tracker
 # false = only fill an empty database. true = replace live data, after keeping a copy of it on the server.
 restore_replace_data: false
+# Empty = the newest snapshot that proves itself. A name (from `recovery list`) restores only that one: use it when a
+# newer snapshot may hold wrong data that still passes its checks.
+restore_snapshot: ""
+# Data the restore would leave alone must hold at least as many rows as the newest snapshot, or the run stops: a database
+# an application filled with demo data when it started looks in use but is not. true keeps it anyway.
+restore_trust_live_data: false
 
 # What belongs to the product. Another product sets these in its inventory and leaves the tasks alone.
 restore_db_service: db # the Compose service that runs PostgreSQL
@@ -9,5 +15,7 @@ restore_db_name: orders
 restore_probe_table: orders # rows here mean the database is in use and must not be overwritten
 # Must prove a snapshot before it touches the real database, and fail when none passes.
 restore_command: docker compose run --rm -T recovery restore
+# Compares the live database with the newest snapshot and fails when any table has fewer rows.
+restore_check_command: docker compose run --rm -T recovery validate --against newest --at-least
 # Compose services to restart afterwards, for an application that keeps connections or caches open.
 restore_restart_services: []

@@ -6,6 +6,9 @@
 #   ansible-playbook recover.yml --tags restore     newest snapshot that proves itself (only into an empty database)
 #   ansible-playbook recover.yml --tags verify      changes nothing: health, data checks, a test write
 #
+# From another machine through Session Manager: inventory/aws_ec2.yml. On the server itself, started by
+# SSM Run Command: -i inventory/local.yml (what FutIn does).
+#
 # Running it twice changes nothing the second time. Project 08's host-rebuild-dev runs it after Terraform.
 - name: Recover the application host
   hosts: app_host
@@ -20,6 +23,15 @@
     - name: Wait until the server accepts a session
       ansible.builtin.wait_for_connection:
         timeout: 600
+      tags: [always]
+    # A new server answers before its first boot has finished, and apt is still locked while cloud-init runs.
+    - name: Wait until the first boot has finished
+      ansible.builtin.command: cloud-init status --wait
+      args:
+        removes: /usr/bin/cloud-init # a container has no cloud-init
+      register: recover_first_boot
+      changed_when: false
+      failed_when: recover_first_boot.rc not in [0, 2] # 2: finished with warnings that do not stop the server
       tags: [always]
     - name: Read what the server is
       ansible.builtin.setup:

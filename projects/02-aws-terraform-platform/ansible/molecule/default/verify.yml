@@ -55,6 +55,60 @@
           - verify_copy.matched == 1
           - verify_copy.files[0].size > 0
 
+    # FutIn's drill of 2026-12-21: the app filled the new database with demo data, the restore was skipped, the run passed,
+    # and a snapshot of that wrong data then became the newest. Both must be caught here.
+    - name: Name the snapshot that holds the right data
+      ansible.builtin.command:
+        cmd: docker compose run --rm -T recovery list
+        chdir: /opt/release-tracker
+      register: verify_snapshots
+      changed_when: false
+    - name: Leave less data than the snapshot holds, as an app that seeds demo data would
+      ansible.builtin.command:
+        cmd: >-
+          docker compose exec -T db psql -U orders -d orders -v ON_ERROR_STOP=1 -c
+          "DELETE FROM order_items WHERE order_id <> (SELECT min(id) FROM orders); DELETE FROM orders WHERE id <> (SELECT min(id) FROM orders)"
+        chdir: /opt/release-tracker
+      changed_when: true
+    - name: Try the restore that would skip itself
+      block:
+        - name: Run the restore role with its defaults
+          ansible.builtin.include_role:
+            name: restore
+        - name: Fail if it skipped quietly
+          ansible.builtin.fail:
+            msg: SKIPPED_ON_TOO_LITTLE_DATA
+      rescue:
+        - name: Require the stop to come from the comparison with the snapshot
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task.name is search('Stop when the data looks in use')
+              - ansible_failed_result.msg is search('fewer rows than the newest snapshot')
+    - name: Make a snapshot of the wrong data, so it becomes the newest
+      ansible.builtin.command:
+        cmd: docker compose run --rm -T recovery snapshot
+        chdir: /opt/release-tracker
+      changed_when: true
+    - name: Restore the named snapshot rather than the newest
+      ansible.builtin.include_role:
+        name: restore
+      vars:
+        restore_replace_data: true
+        restore_snapshot: "{{ verify_snapshots.stdout_lines | first }}"
+        restore_restart_services: [orders]
+    - name: Check the data against the snapshot that was restored
+      ansible.builtin.include_role:
+        name: verify
+    - name: Count the orders after the named restore
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8090/orders/count
+      register: verify_named
+    - name: Require the right snapshot's orders, not the newest one's
+      ansible.builtin.assert:
+        that:
+          - verify_named.json.orders == 3
+          - restore_snapshot_used == verify_snapshots.stdout_lines | first
+
     - name: Try to deploy an image by tag
       block:
         - name: Run the app role with a tag

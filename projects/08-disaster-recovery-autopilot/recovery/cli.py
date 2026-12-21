@@ -1,9 +1,10 @@
 """Command line for the recovery tools (the commands drpilot playbooks call).
 
     snapshot      validate, dump, prove the dump restores, upload
-    restore       restore the newest snapshot that proves itself
+    restore       restore the newest snapshot that proves itself, or only --snapshot NAME
     restore-test  prove the newest snapshot restores; optionally write Prometheus textfile metrics
-    validate      run the data checks against DATABASE_URL (optionally a write-path smoke test)
+    validate      run the data checks against DATABASE_URL (optionally a write-path smoke test, and row counts
+                  compared with a snapshot in the store: --against NAME|newest, exactly or --at-least)
     list          snapshots in the store
 
 DATABASE_URL names the database; BACKUP_STORE (or --store) is a directory or an s3://bucket/prefix.
@@ -77,21 +78,35 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("snapshot")
     s.add_argument("--prefix", default="orders")
     s.add_argument("--unverified", action="store_true", help="skip validation (simulates a backup job without it; used by the drills)")
-    sub.add_parser("restore")
+    r = sub.add_parser("restore")
+    r.add_argument("--snapshot", help="restore only this snapshot (default: the newest that proves itself)")
     t = sub.add_parser("restore-test")
     t.add_argument("--metrics-file", type=Path, help="write Prometheus textfile-collector metrics here")
     t.add_argument("--max-age-seconds", type=float, help="fail if the newest snapshot is older than this (backups stopped)")
     v = sub.add_parser("validate")
     v.add_argument("--manifest", type=Path)
     v.add_argument("--smoke-url", help="also POST a test order through the service at this base URL")
+    v.add_argument("--against", metavar="NAME", help="compare row counts with this snapshot in the store, or 'newest'")
+    v.add_argument("--at-least", action="store_true", help="with --against: fewer rows than the snapshot fail, more pass")
     sub.add_parser("list")
     args = parser.parse_args(argv)
 
     started = time.monotonic()
     try:
         if args.cmd == "validate":
-            manifest = json.loads(args.manifest.read_text()) if args.manifest else None
-            checks, facts = validate(database_url(), manifest, args.smoke_url)
+            if args.against and args.manifest:
+                raise RecoveryError("pass --manifest or --against, not both")
+            if args.at_least and not (args.against or args.manifest):
+                raise RecoveryError("--at-least needs --against or --manifest")
+            if args.against:
+                if not args.store:
+                    raise RecoveryError("--against needs a backup store: set BACKUP_STORE or pass --store")
+                manifest = snapshots.read_manifest(open_store(args.store), args.against)
+            else:
+                manifest = json.loads(args.manifest.read_text()) if args.manifest else None
+            checks, facts = validate(database_url(), manifest, args.smoke_url, at_least=args.at_least)
+            if manifest is not None and "name" in manifest:
+                facts["compared_with"] = manifest["name"]
             print(format_checks(checks))
             facts_line(facts)
             return 0 if all(c.ok for c in checks) else 1
@@ -106,7 +121,7 @@ def main(argv: list[str] | None = None) -> int:
             manifest = snapshots.take(database_url(), store, prefix=args.prefix, verify=not args.unverified)
             facts_line({"snapshot": manifest["name"], "snapshot_created_at": manifest["created_at"], **{f"rows_{t}": n for t, n in manifest["tables"].items()}})
         elif args.cmd == "restore":
-            facts_line(snapshots.restore(database_url(), store))
+            facts_line(snapshots.restore(database_url(), store, name=args.snapshot))
         else:  # restore-test
             try:
                 facts = snapshots.restore_test(database_url(), store, args.max_age_seconds)

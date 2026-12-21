@@ -21,9 +21,34 @@
   ansible.builtin.set_fact:
     restore_has_data: "{{ restore_table.stdout == 't' and restore_rows.stdout | default('f') == 't' }}"
 
+# FutIn's drill of 2026-12-21: the app seeded demo data into the new database, the guard above took it for live data,
+# the restore was skipped and the run still passed. Data that is kept must hold at least what the newest snapshot holds.
+- name: Compare the data about to be kept with the newest snapshot
+  ansible.builtin.command:
+    cmd: "{{ restore_check_command }}"
+    chdir: "{{ restore_app_dir }}"
+  register: restore_check
+  when: restore_has_data and not restore_replace_data | bool
+  changed_when: false
+  failed_when: false
+
+- name: Stop when the data looks in use but holds less than the newest snapshot
+  ansible.builtin.fail:
+    msg: >-
+      The database holds data, so the restore would be skipped, but it holds fewer rows than the newest snapshot:
+      {{ restore_check.stdout_lines | select('search', '^FAIL') | join('; ') or restore_check.stderr }}.
+      Pass -e restore_replace_data=true to restore (a copy of this data is kept), or -e restore_trust_live_data=true to keep it.
+  when:
+    - restore_check is not skipped
+    - restore_check.rc != 0
+    - not restore_trust_live_data | bool
+
 - name: Say why nothing is restored
   ansible.builtin.debug:
-    msg: The database already holds data, so it is left alone. Pass -e restore_replace_data=true to replace it.
+    msg: >-
+      RESTORE SKIPPED: the database already holds data, so it is left alone
+      ({{ restore_check.stdout_lines | select('search', 'row counts') | first | default('not compared') }}).
+      Pass -e restore_replace_data=true to replace it.
   when: restore_has_data and not restore_replace_data | bool
 
 - name: Keep a copy of the data about to be replaced
@@ -42,13 +67,20 @@
 # Here restore_command is project 08's recover.py, which does the proving: checksum, restore into a scratch database,
 # compare with the manifest, and only then the real database, which it checks again. It skips a snapshot that fails and
 # refuses when none passes.
-- name: Restore the newest snapshot that proves itself
+- name: Restore the newest snapshot that proves itself, or the one named
   ansible.builtin.command:
-    cmd: "{{ restore_command }}"
+    cmd: "{{ restore_command }}{{ (' --snapshot ' ~ (restore_snapshot | quote)) if restore_snapshot | length > 0 else '' }}"
     chdir: "{{ restore_app_dir }}"
   when: not restore_has_data or restore_replace_data | bool
   changed_when: true
   register: restore_run
+
+# 08's restore ends with {"facts": {...}}; verify compares the live data with the snapshot it names. Another product's
+# restore_command may print no such line, and verify then compares with the newest snapshot.
+- name: Remember which snapshot was restored
+  ansible.builtin.set_fact:
+    restore_snapshot_used: "{{ (restore_run.stdout_lines | last | from_json).facts.snapshot }}"
+  when: restore_run is not skipped and (restore_run.stdout_lines | last | default('')) is search('^\{"facts"')
 
 - name: Restart what keeps connections to the old data
   ansible.builtin.command:

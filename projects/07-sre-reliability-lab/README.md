@@ -139,13 +139,30 @@ get slow.
 | Config checks: rule file structure, dashboard JSON, compose file; the service, load generator, Prometheus and Alertmanager run from that compose file in CI | Grafana rendering with real data |
 
 **Running live in a real product.** The game-day method (hypothesis, injection, observation, verdict, follow-ups) is
-how FutIn's reliability work is done and recorded: two game days covering container crashes, a memory runaway,
-spoofed client addresses and a login load burst, then damaged backups and broken live data. A finding became running
+how FutIn's reliability work is done and recorded. Two game days ran on a development PC under Docker Desktop: container
+crashes, a memory runaway, spoofed client addresses and a login load burst, then damaged backups and broken live data.
+Then on the AWS server: stopping the API and a read load test (2026-11-30), and four rebuilds of a lost dev server, with and
+without Ansible (2026-12-21, [the drills](../02-aws-terraform-platform/docs/futin-drill-2026-12-21.md)). A finding became running
 infrastructure: the login-burst game day led to a CloudWatch alarm on low CPU credits, created by Terraform on the
-live instance. It has fired once for real: for 55 minutes on 2026-12-10, when the new production host started with no
-CPU credits, as T3 servers do. That was a false alarm about load, and any new server will repeat it. The experiments themselves ran on a development PC under Docker Desktop, not on the AWS server, and
-the chaos runner from this project was not used there. The simulator and budget code have since been run on FutIn's CloudWatch
+live instance. It fires on every new server, because a T3 server starts with no CPU credits: for 55 minutes on production's
+launch day (2026-12-10), and during the 2026-12-21 rebuilds, where one server ran at a throttled 10% CPU for the whole drill.
+Dev now runs in unlimited credit mode, and there the alarm watches billed surplus credits instead. The chaos runner from
+this project was not used there. The simulator and budget code have since been run on FutIn's CloudWatch
 request counts (the report above), not on the server.
+
+### On AWS
+
+On 2026-12-21 I ran both experiments from my machine against the demo service on a server in AWS (02's
+[server drill](../02-aws-terraform-platform/docs/dev-host-drill.md)), over the internet instead of on localhost.
+
+| Experiment | Verdict | What happened |
+|---|---|---|
+| [30% of `/checkout` fails](game-days/aws-checkout-errors.md) | **Held** | 26.8% of checkout requests failed, `/catalog` stayed at 0%, recovered 3.4 s after the fault was cleared |
+| [`/checkout` 400 ms slower](game-days/aws-checkout-latency.md) | **Failed** | 11.8% of `/catalog` requests also failed, after the 5 s client timeout, and 11.3% of checkout requests too |
+
+The second is the useful one. On localhost the same experiment holds, so the blast radius is not contained on a real network. The
+cause is not yet found. My first guess is the demo service's small connection queue: Python's `ThreadingHTTPServer` keeps 5 by
+default, and slow requests plus a real round trip leave more connections waiting. That is untested.
 
 ## Limitations and next steps
 One service, two fault types, single runs on one machine, and no real traffic mix in the experiments. Next: a downstream-dependency timeout scenario, a saturation scenario,

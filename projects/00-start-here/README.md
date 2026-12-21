@@ -32,12 +32,12 @@ only shared practice so far.
 |---|---|---|---|
 | 1 Start | 06 | The rules the other stages need (pinned actions, probes, SLOs), as a template and a policy check | Planned |
 | 2 Build | 01 | | Yes, same gates; no signing |
-| 3 Provision | 02 | Runs 01's image on Fargate, or on one server that its Ansible roles configure | Yes, on one server per environment, with its own scripts instead of Ansible |
+| 3 Provision | 02 | Runs 01's image on Fargate, or on one server that its Ansible roles configure | Yes, on one server per environment, with its own scripts. A port of the Ansible roles failed its first dev drill and [passed after fixes](../02-aws-terraform-platform/docs/futin-drill-2026-12-21.md) |
 | 4 Release | 03 | Verifies 01's signature and promotes that digest | No: it deploys with Docker Compose |
 | 5 Observe | 04 | Watches 01's `release-tracker` | Yes, the SLO method, in CloudWatch |
 | 6 Stay up | 05 | Shared practice only: its own service | Planned |
 | 7 Rehearse | 07 | The SLO method of 04, on its own demo service | Yes, the game-day method |
-| 8 Recover | 08 | 04's alerts, 02's Terraform and Ansible, 01's image at 03's digest | Yes, backups and restores, as shell scripts |
+| 8 Recover | 08 | 04's alerts, 02's Terraform and Ansible, 01's image at 03's digest | Yes, backups and restores as shell scripts; a lost dev server rebuilt with and without Ansible |
 
 "Yes" means an adapted version runs in the private product. [The detailed list](../../README.md#running-live-in-futin) says what is and is not used there.
 
@@ -71,8 +71,8 @@ The second half of the lifecycle. 08 works directly on 01 to 04. 05, 06 and 07 g
 | 07 | [SRE reliability lab](../07-sre-reliability-lab) | SLOs as code, generated burn-rate alerts, incident simulator, chaos experiments, game days |
 | 08 | [Disaster recovery autopilot](../08-disaster-recovery-autopilot) | Alert-driven recovery playbooks, PostgreSQL restores proven in a scratch database, data validation, RTO/RPO checks, automatic postmortem drafts, DR drills; rebuilds a lost server from 01, 02, 03 and 04 |
 
-Projects 01 and 04 overlap in topic with 05 and 07, but run separately. The series versions are the
-more recent and more carefully verified; 05 and 07 go further into resilience patterns and chaos practice.
+Projects 01 and 04 overlap in topic with 05 and 07, but run separately. 01 and 04 are the more recent and more
+carefully verified; 05 and 07 go further into resilience patterns and chaos practice.
 
 ## Be precise about what is proven
 
@@ -88,8 +88,13 @@ pager route.
 **Applied on AWS:** 02's Terraform (VPC module, state and OIDC bootstrap, keyless deploy role), 08's backup and
 restore practices and 04's SLO method (request counts and twelve burn-rate alarms in CloudWatch, six per environment) run in
 [FutIn](../../README.md#4--applied-futin-private-product-deployed)'s AWS account, adjusted to what the product needs today.
-On 2026-11-30 an outage drill and a read load test also ran on that server. 05's and 06's Terraform is planned for FutIn
-once it reaches 5,000 users.
+On 2026-11-30 an outage drill and a read load test also ran on that server, and on 2026-12-21 its dev server was lost and
+rebuilt four times, with and without Ansible ([the drills](../02-aws-terraform-platform/docs/futin-drill-2026-12-21.md)). 05's and 06's
+Terraform is planned for FutIn once it reaches 5,000 users.
+
+**Run on AWS and then deleted** (my own runs, outside FutIn's environments): 02's three-zone ECS layout (2026-12-20) and its
+single-server Ansible drill (2026-12-21), 05's gateway in front of real models on Amazon Bedrock (2026-12-20), 06's generated
+Terraform applied unedited (2026-12-21), and 07's chaos experiments against a server on AWS (2026-12-21).
 
 **Still unproven anywhere:** an Argo CD sync on a persistent cluster (CI syncs dev, and promotes and rolls back production, on throwaway kind clusters),
 while 03's manual `promote` job ran end to end on 2026-12-20 and opened its own pull request ([#141](https://github.com/Joxejaime/devops-portfolio/pull/141)).
