@@ -161,8 +161,24 @@ On 2026-12-21 I ran both experiments from my machine against the demo service on
 | [`/checkout` 400 ms slower](game-days/aws-checkout-latency.md) | **Failed** | 11.8% of `/catalog` requests also failed, after the 5 s client timeout, and 11.3% of checkout requests too |
 
 The second is the useful one. On localhost the same experiment holds, so the blast radius is not contained on a real network. The
-cause is not yet found. My first guess is the demo service's small connection queue: Python's `ThreadingHTTPServer` keeps 5 by
-default, and slow requests plus a real round trip leave more connections waiting. That is untested.
+cause is not yet found. Every failed request stopped at the client's 5 s timeout, and the fault was never set on `/catalog`, so
+these were requests that got no answer, not errors from the service.
+
+**Ruled out on 2026-12-21, without AWS.** My first guess was the service's small connection queue: Python's
+`ThreadingHTTPServer` holds 5 waiting connections by default, and a slow route plus a real round trip leaves more of them waiting.
+I reran the same experiment in a container with 35 ms of delay added each way on its network, which gives the same 255 ms
+answers as AWS before the fault. It held: 0% of `/catalog` failed, 0% of checkout, and the kernel counted 0 dropped connections.
+A round trip alone does not cause it, and neither does that queue.
+
+```sh
+tc qdisc add dev lo root netem delay 35ms     # in a container started with --cap-add NET_ADMIN
+python -m demo.shop &                         # SHOP_ADMIN_TOKEN=lab-only-token
+python -m chaos.runner chaos/scenarios/checkout-latency.yaml
+```
+
+So the cause is in what the AWS run had and this one did not: the internet path from my machine, Docker publishing the port on the
+server, or the `t3.small` itself. Telling them apart needs another run on AWS that also reads the service's own count of
+`/catalog` requests. If that count is short, the lost requests never reached the service.
 
 ## Limitations and next steps
 One service, two fault types, single runs on one machine, and no real traffic mix in the experiments. Next: a downstream-dependency timeout scenario, a saturation scenario,
