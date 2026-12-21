@@ -75,11 +75,12 @@
   changed_when: true
   register: restore_run
 
-# The last line of the restore is {"facts": {...}}; verify compares the live data with the snapshot it names.
+# 08's restore ends with {"facts": {...}}; verify compares the live data with the snapshot it names. Another product's
+# restore_command may print no such line, and verify then compares with the newest snapshot.
 - name: Remember which snapshot was restored
   ansible.builtin.set_fact:
     restore_snapshot_used: "{{ (restore_run.stdout_lines | last | from_json).facts.snapshot }}"
-  when: restore_run is not skipped
+  when: restore_run is not skipped and (restore_run.stdout_lines | last | default('')) is search('^\{"facts"')
 
 - name: Restart what keeps connections to the old data
   ansible.builtin.command:

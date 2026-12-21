@@ -92,8 +92,8 @@ ansible-playbook -i inventory/local.yml recover.yml   # on the server itself, st
 | Role | What to change |
 |---|---|
 | `baseline`, `docker` | Nothing (`baseline_swap_mb` if you like) |
-| `restore` | `restore_command`, the database names, `restore_probe_table`, `restore_restart_services` |
-| `verify` | `verify_urls`, `verify_command` |
+| `restore` | `restore_command`, `restore_check_command`, the database names, `restore_probe_table`, `restore_restart_services` |
+| `verify` | `verify_urls`, `verify_command` (or `verify_against: ""` where no snapshot exists yet) |
 | `app` | Replace it: this one is written for `release-tracker` and the orders service |
 | inventory | Name tag, region, file-transfer bucket, snapshot store |
 
