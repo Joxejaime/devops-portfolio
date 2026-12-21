@@ -87,7 +87,7 @@ pager route.
 
 **Applied on AWS:** 02's Terraform (VPC module, state and OIDC bootstrap, keyless deploy role), 08's backup and
 restore practices and 04's SLO method (request counts and twelve burn-rate alarms in CloudWatch, six per environment) run in
-[FutIn](../../README.md#4--applied-futin-private-product-deployed)'s AWS account, adjusted to what the product needs today.
+[FutIn](../../README.md#futin-the-live-product)'s AWS account, adjusted to what the product needs today.
 On 2026-11-30 an outage drill and a read load test also ran on that server, and on 2026-12-21 its dev server was lost and
 rebuilt four times, with and without Ansible ([the drills](../02-aws-terraform-platform/docs/futin-drill-2026-12-21.md)). 05's and 06's
 Terraform is planned for FutIn once it reaches 5,000 users.

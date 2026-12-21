@@ -1,24 +1,28 @@
 # Showcase
 
-Three projects, plus an applied fourth, each assembled from the work in [`../projects`](../projects). The folders there stay the
-engineering record: eight stages of [one delivery lifecycle](../projects/00-start-here#one-lifecycle), each with its own tests, docs and CI workflow. These three pages are
-the reading view: what the project does, how it is built, and what has actually been proven.
+This folder is the reading view of the portfolio. Start with the live product. Then read the three projects that it
+is built from. Each page says what is proven and what is not.
 
-| | Project | Built from | One line |
+The folders in [`../projects`](../projects) are the engineering record: eight stages of
+[one delivery lifecycle](../projects/00-start-here#one-lifecycle). Each folder has its own tests, documents and CI workflow.
+
+## Reading order
+
+| Order | Page | Built from | In one sentence |
 |---|---|---|---|
-| **1** | [Delivery platform](1-delivery-platform.md) | 01 · 02 · 03 · 04 | One service from commit to on-call: scanned and signed, designed for AWS, deployed by GitOps, watched against SLOs |
-| **2** | [Reliability and recovery](2-reliability-and-recovery.md) | 05 · 07 · 08 | Staying up when things fail, proving it with SLOs and chaos runs, and recovering with evidence |
-| **3** | [Developer platform](3-developer-platform.md) | 06 | A paved road: one command produces a service that already meets the rules |
-| **4** | [FutIn (applied)](4-fut-in.md) | 01 · 02 · 04 · 07 · 08 | A real product on AWS using these practices: Terraform, keyless deploys, verified backups, alarms and measured uptime |
+| **Start here** | [FutIn, the live product](4-fut-in.md) | 01 · 02 · 04 · 07 · 08 | A real app on AWS: Terraform, keyless deploys, verified backups, alarms, drills and measured uptime |
+| **1** | [Delivery platform](1-delivery-platform.md) | 01 · 02 · 03 · 04 | One service from a commit to an on-call page: scanned and signed, built for AWS, deployed by GitOps, monitored against SLOs |
+| **2** | [Reliability and recovery](2-reliability-and-recovery.md) | 05 · 07 · 08 | How the system stays up when parts fail, how SLOs and chaos tests prove it, and how it recovers with evidence |
+| **3** | [Developer platform](3-developer-platform.md) | 06 | A paved road: one command makes a service that already obeys the rules |
 
-Behind FutIn, the reasoning and the numbers:
+## The reasons and the numbers behind FutIn
 
-- [Decision records](decisions/README.md): four choices, what each one cost and what would change it.
-- [Capacity and cost model](capacity-and-cost.md): what it costs, what load it has carried and where the ceiling probably is.
-- [SLO report](../projects/07-sre-reliability-lab/reports/futin-slo-2026-12-07_13.md): a week of real traffic against the objectives, and
-  what the alarms cannot see at this volume.
-- [drpilot against a real postmortem](../projects/08-disaster-recovery-autopilot/postmortems/evaluations/futin-2026-12-10.md): what the
-  automated draft got right and wrong.
-- [Living scorecard](../scripts/scorecard/README.md): how the measured tables are generated and checked.
+- [Decision records](decisions/README.md): four choices, the cost of each, and what would change it.
+- [Capacity and cost model](capacity-and-cost.md): the cost, the load it has carried, and the probable limit.
+- [SLO report](../projects/07-sre-reliability-lab/reports/futin-slo-2026-12-07_13.md): a week of real traffic against
+  the objectives, and what the alarms cannot see at this volume.
+- [drpilot against a real postmortem](../projects/08-disaster-recovery-autopilot/postmortems/evaluations/futin-2026-12-10.md):
+  what the automatic draft got right and wrong.
+- [Living scorecard](../scripts/scorecard/README.md): how a script makes the measured tables, and how CI checks them.
 
-All eight component workflows run on GitHub. Each page says what is proven and what is not.
+All eight component workflows run on GitHub.

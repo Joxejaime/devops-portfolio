@@ -1,8 +1,8 @@
 # FutIn: a real product on AWS
 
-*Part of the [portfolio](../README.md). The other three projects are listed in the [showcase index](README.md).*
+*Reading order: **FutIn** → [1 · Delivery platform](1-delivery-platform.md) → [2 · Reliability and recovery](2-reliability-and-recovery.md) → [3 · Developer platform](3-developer-platform.md) · [Portfolio home](../README.md)*
 
-Applied project 4: the portfolio's practices running a deployed product. This page holds the full evidence, strongest
+This is the first page to read: the portfolio's practices on a deployed product. This page holds the full evidence, strongest
 first: the measured numbers, the drill on the real server, what CI and the first deploy caught, and then what is not
 yet proven.
 
@@ -350,3 +350,7 @@ These are the app's own features, listed for context. The operations work above 
 More on this: [decision records](decisions/README.md) and the [capacity and cost model](capacity-and-cost.md).
 
 Back to the [portfolio README](../README.md).
+
+---
+
+Next: [1 · Delivery platform](1-delivery-platform.md) · [All pages](README.md)

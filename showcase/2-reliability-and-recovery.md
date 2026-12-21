@@ -1,5 +1,7 @@
 # 2 · Reliability and recovery
 
+*Reading order: [FutIn](4-fut-in.md) → [1 · Delivery platform](1-delivery-platform.md) → **2 · Reliability and recovery** → [3 · Developer platform](3-developer-platform.md) · [Portfolio home](../README.md)*
+
 **Three answers to the same question: what happens when it breaks?** A gateway that keeps serving while a
 provider is down, a lab that states reliability as numbers and rehearses failure against them, and an
 autopilot that drives the recovery and writes the postmortem draft with the timeline it actually observed.
@@ -62,7 +64,7 @@ build artifacts. In 05's CI drill the primary provider fails every call, all req
 fallback, `PrimaryProviderCircuitOpen` fires 65 s after the fault and resolves after recovery. The 180-request run quoted
 above was the first, local run, and its evidence is committed.
 
-**On AWS:** 08 runs in [FutIn](../README.md#4--applied-futin-private-product-deployed)'s AWS account, adjusted to one server per environment: the restore-and-verify backups run as shell
+**On AWS:** 08 runs in [FutIn](../README.md#futin-the-live-product)'s AWS account, adjusted to one server per environment: the restore-and-verify backups run as shell
 scripts every night, upload to S3 and raise a CloudWatch alarm if no verified backup arrives for 26 hours, and a
 restore drill from the S3 copy has passed on the server. Read on 2026-12-20: all 26 nightly backups still in S3 are verified on dev (2026-11-19 to 2026-12-14, when dev was set to pause; kept 30 days) and 10 of 10 on production (2026-12-11 to 2026-12-20), none missing. The same drill, run by hand on production on 2026-12-14, matched exact row counts for 19 tables, with a 2 s restore. 05's Terraform (ECS Fargate, ALB, autoscaling) is planned for FutIn once it reaches 5,000 users.
 
@@ -75,3 +77,7 @@ after the failure, with no manual fix, against 12:52 for FutIn's scripts on the 
 redeploying through the whole CI pipeline, not Ansible, and each figure is one run. drpilot has not driven a rebuild on AWS. CI syntax-checks 08's alert rules with `promtool check rules`, which proves they parse, not that they fire correctly. 07's
 rules do fire: since 2026-12-20 CI holds each fault for 15 minutes, and the pages reached Alertmanager after 159 s (errors) and
 138 s (latency) with two minutes of history, and after 223 s and 339 s with an hour of it. The pager is a placeholder.
+
+---
+
+Next: [3 · Developer platform](3-developer-platform.md) · [All pages](README.md)
