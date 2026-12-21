@@ -67,8 +67,9 @@ restore drill from the S3 copy has passed on the server. Read on 2026-12-14: all
 
 ## Not proven
 
-Rebuilding a server with Ansible has not passed on a real product: in FutIn's first dev drill (2026-12-21) its copy of the roles
-skipped the restore on seeded demo data and still reported success, and the data came back only after two manual restores
-([the drill](../projects/02-aws-terraform-platform/docs/futin-drill-2026-12-21.md); fixes in progress). drpilot has not driven a rebuild on AWS. CI syntax-checks 08's alert rules with `promtool check rules`, which proves they parse, not that they fire correctly. 07's
+Rebuilding a server with Ansible has passed once on a real product, on dev only. In FutIn's first dev drill (2026-12-21), its copy of the roles
+skipped the restore on seeded demo data and still reported success. After fixes, the rerun had the data back and checked 7:50 after
+the failure, with no manual fix. That is one run, with more CPU than the drill it is compared with
+([the drills](../projects/02-aws-terraform-platform/docs/futin-drill-2026-12-21.md)). drpilot has not driven a rebuild on AWS. CI syntax-checks 08's alert rules with `promtool check rules`, which proves they parse, not that they fire correctly. 07's
 rules do fire: since 2026-12-20 CI holds each fault for 15 minutes, and the pages reached Alertmanager after 159 s (errors) and
 138 s (latency) with two minutes of history, and after 223 s and 339 s with an hour of it. The pager is a placeholder.

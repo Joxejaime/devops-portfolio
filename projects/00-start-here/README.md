@@ -32,7 +32,7 @@ only shared practice so far.
 |---|---|---|---|
 | 1 Start | 06 | The rules the other stages need (pinned actions, probes, SLOs), as a template and a policy check | Planned |
 | 2 Build | 01 | | Yes, same gates; no signing |
-| 3 Provision | 02 | Runs 01's image on Fargate, or on one server that its Ansible roles configure | Yes, on one server per environment, with its own scripts. A port of the Ansible roles ran once in a dev drill and [did not pass yet](../02-aws-terraform-platform/docs/futin-drill-2026-12-21.md) |
+| 3 Provision | 02 | Runs 01's image on Fargate, or on one server that its Ansible roles configure | Yes, on one server per environment, with its own scripts. A port of the Ansible roles failed its first dev drill and [passed the rerun](../02-aws-terraform-platform/docs/futin-drill-2026-12-21.md) |
 | 4 Release | 03 | Verifies 01's signature and promotes that digest | No: it deploys with Docker Compose |
 | 5 Observe | 04 | Watches 01's `release-tracker` | Yes, the SLO method, in CloudWatch |
 | 6 Stay up | 05 | Shared practice only: its own service | Planned |
