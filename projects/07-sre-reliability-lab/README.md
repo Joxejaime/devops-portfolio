@@ -50,7 +50,7 @@ Python 3.11+ and PyYAML. Docker is only needed for the full Prometheus/Alertmana
 
 ```bash
 pip install -r requirements.txt
-make test            # 44 tests (about 30 s: they run real chaos experiments)
+make test            # 45 tests (about 30 s: they run real chaos experiments)
 make generate        # regenerate generated/shop-api.rules.yml from slo/shop-api.yaml
 make simulate        # replay a 30-minute, 5% error incident through the alert policies
 make traffic-report  # regenerate the SLO report on FutIn's real traffic
@@ -132,7 +132,7 @@ get slow.
 
 | Verified (run in the build environment) | Not verified (needs a run) |
 |---|---|
-| All 44 tests pass, including live chaos experiments against the demo service; CI syntax-checks the generated rules with `promtool check rules` | The 1-day and 3-day windows with days of data in them: Prometheus starts empty in CI |
+| All 45 tests pass, including live chaos experiments against the demo service; CI syntax-checks the generated rules with `promtool check rules` | The 1-day and 3-day windows with days of data in them: Prometheus starts empty in CI |
 | Generated rules file is reproducible from the SLO file (`--check`) | A person being paged: the pager and ticket receivers are placeholders |
 | **Alerts firing for real** (CI job "Alerts fire for real", 2026-12-20, [run](https://github.com/Joxejaime/devops-portfolio/actions/runs/50596670566)): both faults held for 15 minutes, each page reached Alertmanager on the pager route, suppressed its ticket and resolved; nothing fired for the other SLO | The same on AWS, or on traffic that people generate |
 | Simulator and budget maths covered by tests and exercised from the CLI | |
@@ -188,13 +188,50 @@ server, or the `t3.small` itself.
 | A failed request was only "failed" | The report could not say if a timeout was in the connection or in the answer | Each failure is named: `connect timeout`, `read timeout`, `HTTP 500` and so on. The report also gives the count of `/catalog` requests that the service itself answered during the fault |
 
 The 11.8% of `/catalog` failures during the fault are not explained by these bugs: they were requests sent during the fault.
-The next AWS run will separate the suspects. If the timeouts are `connect timeout` and the service's count is short, the requests
-never reached the service: the path or Docker. If they are `read timeout` and the service answered them all, the answers were
-lost on the way back, or the service started them late.
+
+**Reproduced on 2026-12-21, without AWS: the requests were lost in Docker Desktop's port forwarding, before the service.**
+This machine has no Python on Windows, so the runner always runs in a Docker Desktop container, and so did the AWS run.
+With the fixed runner, I ran the same experiment many times on my machine, in two ways:
+
+| Path from the runner to the service | Added delay | Runs | Runs with `/catalog` failures | `/catalog` failed per run | Failure kind |
+|---|---|---|---|---|---|
+| Docker Desktop's published port | 70 ms | 7 (1 gave no result) | 5 of 6 | 0%, 1%, 2%, 6%, 8%, 11% | `connect timeout` |
+| Container to container on one Docker network | 70 ms | 4 | 0 of 4 | 0% each time | - |
+| Docker Desktop's published port | none | 1 | 0 of 1 | 0% | - |
+| Linux runner, published port (no Docker Desktop) | 70 ms | 6 | 0 of 6 | 0% each time | - |
+| Linux runner, container to container | 70 ms | 4 | 0 of 4 | 0% each time | - |
+
+The two Linux rows ran on a GitHub-hosted runner on 2026-12-21 ([run](https://github.com/Joxejaime/devops-portfolio/actions/runs/50884866657)),
+with the same commands and the same 70 ms delay. Docker's normal port publishing on Linux lost nothing, so the failures
+come from Docker Desktop's forwarding, not from port publishing in general.
+
+In the three runs with the most failures, checkout also failed (9% to 10%), and
+the service counted 95, 96 and 90 `/catalog` requests for 102 sent: about one fewer for each failure. Those requests never
+reached the service. The service's own listen queue dropped nothing (`ListenOverflows` 0).
+
+The failures need both a real round trip and Docker Desktop's port forwarding. They start when the slow `/checkout`
+keeps more connections open at the same time. The AWS run had the same pattern: both routes failed at almost the same
+rate (11.3% and 11.8%), only during the fault, and every failure stopped at the 5 s timeout.
+
+So the fault stays inside the service. The failures came from the network path of the test client.
+The runner's report now says this by itself when the failed requests never connected and the service did not count them.
+
+*What this does not prove:* I did not run the experiment on AWS again. The Linux runner had no real network between client and server, only the added delay. The AWS run's own failure kinds and service count
+were not recorded, because the runner did not record them then. To confirm it, run the runner on AWS from a client that
+is not behind Docker Desktop, for example a Linux host or the server itself.
+
+```sh
+# Docker Desktop, from this folder
+docker run -d --name shop07 -p 18081:8081 -e SHOP_ADMIN_TOKEN=lab-only-token -v "$PWD:/src:ro" -w /src python:3.13-slim python -m demo.shop
+docker run --rm --cap-add NET_ADMIN -v "$PWD:/src:ro" -w /src python:3.13-slim sh -c '
+  apt-get update -qq && apt-get install -y -qq iproute2 >/dev/null && pip -q install -r requirements.txt &&
+  tc qdisc add dev eth0 root netem delay 70ms &&
+  python -m chaos.runner chaos/scenarios/checkout-latency.yaml --url http://host.docker.internal:18081'
+```
 
 ## Limitations and next steps
-One service, two fault types, single runs on one machine, and no real traffic mix in the experiments. The cause of the `/catalog`
-failures on AWS is not found yet (see [On AWS](#on-aws)). Next: a downstream-dependency timeout scenario, a saturation scenario,
+One service, two fault types, single runs on one machine, and no real traffic mix in the experiments. The `/catalog` failures on AWS
+were reproduced on my machine and traced to Docker Desktop's port forwarding, but not confirmed on AWS (see [On AWS](#on-aws)). Next: a downstream-dependency timeout scenario, a saturation scenario,
 and a real postmortem once there is a real incident (`postmortems/` deliberately contains only a template: it would
 be dishonest to invent incidents).
 

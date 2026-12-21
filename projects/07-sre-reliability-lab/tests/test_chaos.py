@@ -126,6 +126,19 @@ class RunnerHelperTests(unittest.TestCase):
             self.assertLess(sample.t, sent + 0.2)  # stamped when sent, not when it failed
         self.assertEqual(runner.error_kind(urllib.error.URLError(TimeoutError())), "connect timeout")
 
+    def test_report_blames_the_path_when_lost_requests_never_reached_the_service(self):
+        stats = {"n": 100, "error_ratio": 0.06, "slow_ratio": 0.06, "p50_ms": 250.0, "p95_ms": 5070.0}
+        report = {
+            "name": "t",
+            "verdict": "HYPOTHESIS_FAILED",
+            "hypothesis": "h",
+            "phases": {"control_during_fault": {**stats, "path": "/catalog", "served_by_service": 94}},
+            "error_kinds": {"control_during_fault": {"connect timeout": 6}},
+        }
+        self.assertIn("lost before the service", runner.to_markdown(report))
+        report["phases"]["control_during_fault"]["served_by_service"] = 100  # the service answered them all
+        self.assertNotIn("lost before the service", runner.to_markdown(report))
+
 
 class ExperimentTests(DemoServiceFixture):
     def scenario(self, base, **overrides):

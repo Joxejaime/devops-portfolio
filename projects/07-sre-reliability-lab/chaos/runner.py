@@ -384,6 +384,14 @@ def to_markdown(report: dict) -> str:
             "request from the start of its handler, so time spent before that (network, Docker, the listen queue) "
             "is not in its count of slow requests.",
         ]
+        failed = round(control["n"] * control["error_ratio"])
+        control_kinds = kinds.get("control_during_fault", {})
+        if failed and all(k.startswith("connect") for k in control_kinds) and control["served_by_service"] <= control["n"] - failed + 1:
+            lines += [
+                "",
+                "The failed control requests never connected, and the service did not count them: they were lost before the "
+                "service, on the network path between the client and the server, not in the service.",
+            ]
     if "recovery" in p:
         rec = p["recovery"]["recovered_after_seconds"]
         window = report.get("recovery_window_seconds", "?")
