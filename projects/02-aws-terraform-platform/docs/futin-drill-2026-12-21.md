@@ -74,8 +74,8 @@ no manual fix, in one step fewer than the scripts.
 - The runbook logs every task with a timestamp.
 - The dev server runs in unlimited CPU credit mode.
 
-Run 4 used all of them except naming a backup: it ran with default inputs, which restore the newest backup. Run 3 named its
-backup, but on the scripts path.
+The Ansible run after the fixes (run 4) used all of them except naming a backup: it ran with default inputs, which restore
+the newest backup. The scripts run after the fixes (run 3) did name its backup, for both of its restores.
 
 **Fixes in this project's roles (done on 2026-12-21, proven in CI on containers, not run in FutIn or on AWS):**
 - Before skipping, `restore` compares the data it would keep with the newest snapshot. If any table has fewer rows, the run
