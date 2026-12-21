@@ -48,7 +48,8 @@ fiction.
 **Measured:** 101 tests (100 pass, 1 skipped on GitHub's runners, which cannot bind IPv6 loopback) against a real PostgreSQL 16 server, and three disaster-recovery drills whose
 postmortem drafts are committed — a clean restore, a poisoned backup that was skipped, and a rotted backup
 that was refused and escalated rather than restored. A fourth drill loses [the whole server](../projects/08-disaster-recovery-autopilot#losing-the-whole-server):
-02's Ansible roles rebuild it and the data comes back from a snapshot, on containers rather than on AWS.
+02's Ansible roles rebuild it and the data comes back from a snapshot, on containers in CI, and once by hand on AWS
+([381 s](../projects/02-aws-terraform-platform/docs/dev-host-drill.md)).
 
 ## Proven
 
@@ -66,6 +67,8 @@ restore drill from the S3 copy has passed on the server. Read on 2026-12-14: all
 
 ## Not proven
 
-Rebuilding a server with Ansible has run on containers only, never on AWS. CI syntax-checks 08's alert rules with `promtool check rules`, which proves they parse, not that they fire correctly. 07's
+Rebuilding a server with Ansible has not passed on a real product: in FutIn's first dev drill (2026-12-21) its copy of the roles
+skipped the restore on seeded demo data and still reported success, and the data came back only after two manual restores
+([the drill](../projects/02-aws-terraform-platform/docs/futin-drill-2026-12-21.md); fixes in progress). drpilot has not driven a rebuild on AWS. CI syntax-checks 08's alert rules with `promtool check rules`, which proves they parse, not that they fire correctly. 07's
 rules do fire: since 2026-12-20 CI holds each fault for 15 minutes, and the pages reached Alertmanager after 159 s (errors) and
 138 s (latency) with two minutes of history, and after 223 s and 339 s with an hour of it. The pager is a placeholder.
