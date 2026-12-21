@@ -207,11 +207,13 @@ I claim nothing that has not run. Each component README has its own table of wha
   passes. One generated service per tier was built, scanned and run on a temporary cluster. Each policy rule has a
   mutation test. *Ran on:* GitHub Actions. *Not proven yet:* a budget, and a service that runs on it. Its Terraform
   was applied with no edits and destroyed on 2026-12-21.
-- **[07](projects/07-sre-reliability-lab) SRE lab.** One SLO file makes the rules. 43 tests pass, with live chaos
+- **[07](projects/07-sre-reliability-lab) SRE lab.** One SLO file makes the rules. 44 tests pass, with live chaos
   experiments. Faults held for 15 and 30 minutes send pages to Alertmanager: in 223 s (errors) and 339 s (latency),
   after one hour of normal traffic. The game-day method is used on FutIn.
   *Ran on:* GitHub Actions; the method on FutIn. *Not proven yet:* why a slow `/checkout` also failed 11.8% of
-  `/catalog` requests when the runner ran against AWS on 2026-12-21. On localhost it does not.
+  `/catalog` requests when the runner ran against AWS on 2026-12-21. On localhost it does not. A code audit found and
+  fixed two timing bugs in the runner. They do not explain those failures, but now the report names each failure
+  ([details](projects/07-sre-reliability-lab#on-aws)).
 - **[08](projects/08-disaster-recovery-autopilot) DR autopilot.** 104 tests run against a real PostgreSQL. Three
   recovery drills have committed postmortem drafts. A full server was lost and rebuilt on containers, with its data.
   Its backup ideas run on FutIn as shell scripts, and a lost dev server was rebuilt there with and without Ansible.
@@ -258,7 +260,7 @@ This part is for technical readers. It gives the full tables behind the summarie
 | [04](projects/04-observability-slo) Observability | Drift check, promtool config and rule checks, 8 alert-rule scenarios, amtool, compose validation; a live stack where an injected fault fires `AvailabilityFastBurn` and the alert reaches the pager route, with the failed request followed from Loki to Tempo (CI job `stack_drill.py`; one earlier run recorded in `docs/evidence/e2e-run.md`) | GitHub Actions |
 | [05](projects/05-ai-reliability-platform) AI reliability | 52 unit and end-to-end tests, image build and scan, Terraform checks; a compose-stack drill in which the primary provider's outage opens the circuit and fires the alert (the first drill ran locally and its evidence is committed) | GitHub Actions |
 | [06](projects/06-self-service-platform) Developer platform | 33 tests, scaffold → validate → generated-tests round trip, generated services built, scanned and run on a kind cluster, Terraform checks | GitHub Actions |
-| [07](projects/07-sre-reliability-lab) SRE lab | Lint, SLO validation, 43 tests including live chaos experiments, promtool rule checks, two 15-minute faults that fire real alerts, repeated once with an hour of history | GitHub Actions |
+| [07](projects/07-sre-reliability-lab) SRE lab | Lint, SLO validation, 44 tests including live chaos experiments, promtool rule checks, two 15-minute faults that fire real alerts, repeated once with an hour of history | GitHub Actions |
 | [08](projects/08-disaster-recovery-autopilot) DR autopilot | Lint, playbook validation, 104 pytest tests (103 pass and 1 is skipped on GitHub's runners, which cannot bind IPv6 loopback) against a real PostgreSQL 16 server, three recovery drills with their postmortem drafts committed, and a server rebuilt with 02's Ansible roles on containers | GitHub Actions; the rebuild also by hand on AWS |
 
 ### Running live in FutIn

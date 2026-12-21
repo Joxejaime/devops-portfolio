@@ -33,7 +33,8 @@ faults against a live demo service and writes a game-day report.
 **Measured:** a 5% error rate held for 30 minutes pages after 18 minutes, having already spent 2.2% of the
 monthly budget. The delay is the price of the one-hour window and is worth defending rather than hiding — it
 is what stops a blip from waking someone. Both game-day hypotheses held on localhost. Against a server on AWS (2026-12-21) the latency one failed: a slow `/checkout`
-also failed 11.8% of `/catalog` requests, and the cause is not yet found. The reports also record flaws found
+also failed 11.8% of `/catalog` requests, and the cause is not yet found. A code audit then fixed two timing bugs in the
+runner, which had moved some fault-phase requests into the "after clearing" numbers, and made the report name each failure. The reports also record flaws found
 in the chaos runner itself, including an untested blast-radius claim and a "recovery time" that was really
 just the window length.
 
@@ -57,7 +58,7 @@ that was refused and escalated rather than restored. A fourth drill loses [the w
 ## Proven
 
 All three workflows run on GitHub and pass: 52 tests, an image build and HIGH/CRITICAL scan, and a compose-stack
-provider-outage drill for 05; 43 tests including live chaos experiments against the running demo service, plus
+provider-outage drill for 05; 44 tests including live chaos experiments against the running demo service, plus
 `promtool check rules`, for 07; and lint, playbook validation and the 104-test real-PostgreSQL suite for 08 (103 pass, 1
 skipped in CI). CI also runs 08's three recovery drills end to end on every change and keeps their postmortem drafts as
 build artifacts. In 05's CI drill the primary provider fails every call, all requests are still answered through the

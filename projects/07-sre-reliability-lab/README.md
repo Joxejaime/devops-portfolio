@@ -50,7 +50,7 @@ Python 3.11+ and PyYAML. Docker is only needed for the full Prometheus/Alertmana
 
 ```bash
 pip install -r requirements.txt
-make test            # 43 tests (about 30 s: they run real chaos experiments)
+make test            # 44 tests (about 30 s: they run real chaos experiments)
 make generate        # regenerate generated/shop-api.rules.yml from slo/shop-api.yaml
 make simulate        # replay a 30-minute, 5% error incident through the alert policies
 make traffic-report  # regenerate the SLO report on FutIn's real traffic
@@ -132,7 +132,7 @@ get slow.
 
 | Verified (run in the build environment) | Not verified (needs a run) |
 |---|---|
-| All 43 tests pass, including live chaos experiments against the demo service; CI syntax-checks the generated rules with `promtool check rules` | The 1-day and 3-day windows with days of data in them: Prometheus starts empty in CI |
+| All 44 tests pass, including live chaos experiments against the demo service; CI syntax-checks the generated rules with `promtool check rules` | The 1-day and 3-day windows with days of data in them: Prometheus starts empty in CI |
 | Generated rules file is reproducible from the SLO file (`--check`) | A person being paged: the pager and ticket receivers are placeholders |
 | **Alerts firing for real** (CI job "Alerts fire for real", 2026-12-20, [run](https://github.com/Joxejaime/devops-portfolio/actions/runs/50596670566)): both faults held for 15 minutes, each page reached Alertmanager on the pager route, suppressed its ticket and resolved; nothing fired for the other SLO | The same on AWS, or on traffic that people generate |
 | Simulator and budget maths covered by tests and exercised from the CLI | |
@@ -177,11 +177,24 @@ python -m chaos.runner chaos/scenarios/checkout-latency.yaml
 ```
 
 So the cause is in what the AWS run had and this one did not: the internet path from my machine, Docker publishing the port on the
-server, or the `t3.small` itself. Telling them apart needs another run on AWS that also reads the service's own count of
-`/catalog` requests. If that count is short, the lost requests never reached the service.
+server, or the `t3.small` itself.
+
+**A code audit of the runner on 2026-12-21 found two bugs, now fixed, and one gap.**
+
+| Finding | Effect on the AWS report | Fix |
+|---|---|---|
+| A request was filed under the time it finished, not the time it was sent | A request sent near the end of the fault that timed out 5 s later was counted as "after clearing". The AWS report's 2.9% errors after clearing are probably these, not new failures | Requests are filed under the time they were sent, and the runner waits for the fault's last requests before it counts |
+| The end of the fault was marked before the "clear" command, not after it returned | Requests sent while that command was on its way still got the 400 ms, and counted as "after clearing" | The end is marked after the command returns. In the local rerun (35 ms ± 5 ms each way), slow requests after clearing went from 5.9% to 0% |
+| A failed request was only "failed" | The report could not say if a timeout was in the connection or in the answer | Each failure is named: `connect timeout`, `read timeout`, `HTTP 500` and so on. The report also gives the count of `/catalog` requests that the service itself answered during the fault |
+
+The 11.8% of `/catalog` failures during the fault are not explained by these bugs: they were requests sent during the fault.
+The next AWS run will separate the suspects. If the timeouts are `connect timeout` and the service's count is short, the requests
+never reached the service: the path or Docker. If they are `read timeout` and the service answered them all, the answers were
+lost on the way back, or the service started them late.
 
 ## Limitations and next steps
-One service, two fault types, single runs on one machine, and no real traffic mix in the experiments. Next: a downstream-dependency timeout scenario, a saturation scenario,
+One service, two fault types, single runs on one machine, and no real traffic mix in the experiments. The cause of the `/catalog`
+failures on AWS is not found yet (see [On AWS](#on-aws)). Next: a downstream-dependency timeout scenario, a saturation scenario,
 and a real postmortem once there is a real incident (`postmortems/` deliberately contains only a template: it would
 be dishonest to invent incidents).
 
