@@ -165,8 +165,9 @@ at a CPU throttled to 10% because it had no credits. The fixes: a restore guard 
 compares row counts with the backup, per-task timings, and unlimited CPU credits on dev. Most of the gap after the fixes is
 the scripts re-running CI (6:29) against the runbook deploying the image already built (41 s), not Ansible itself.
 
-**What this does not prove.** One run each, on dev only, with a small database. Detection missed its 2-minute target in
-every run (2:16 at best), and health answered before the data was back. A real failure would restore the nightly backup,
+**What this does not prove.** One run each, on dev only, with a small database. Detection, with a probe added to dev for the drills that checked every minute, missed its 2-minute target in
+every run (2:16 at best); production probes every 5 minutes and needs 2 failures, about 10 minutes by design. Health
+answered before the data was back. A real failure would restore the nightly backup,
 up to 24 hours old.
 
 As read on 2026-12-21, dev is running in unlimited CPU credit mode, and it still pauses itself when idle. Its outage probe
