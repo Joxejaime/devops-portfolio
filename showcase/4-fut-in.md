@@ -34,7 +34,7 @@ architecture and the decisions are public here, and the source is available on r
   UTC), `cpu-credits-low` for 55 minutes (a new server starts with no CPU credits and had not earned 10 yet) and `backup-missing` for 3 hours,
   until verified backups started arriving in S3.
 - **Made it observable.** Two written SLOs, an uptime probe, request counts reported every minute and CloudWatch alarms (20 across dev and production, all OK when I read AWS on
-  2026-12-14 and 2026-12-20, twelve of them error-budget burn alarms; 16 on 2026-12-21, 7 on dev and 9 on production, all OK). Alarm emails go to several addresses.
+  2026-12-14, 2026-12-20 and 2026-12-21, twelve of them error-budget burn alarms). Alarm emails go to several addresses.
 - **Made data loss detectable.** Each nightly backup is restored into a scratch database and checked against a SHA-256 and
   exact row counts before it is uploaded: on 2026-12-20, all 26 nightly backups still in S3 were verified on dev (2026-11-19 to 2026-12-14, when it was paused; backups are kept 30 days) and
   10 of 10 on production (2026-12-11 to 2026-12-20).
@@ -170,7 +170,8 @@ every run (2:16 at best), and health answered before the data was back. A real f
 up to 24 hours old.
 
 As read on 2026-12-21, dev is running in unlimited CPU credit mode, and it still pauses itself when idle. Its outage probe
-was switched off after the drills, so dev has no outage alarm now.
+was switched off after the drills, so dev has no outage alarm now. Production keeps its `app-down` and `backup-missing` alarms
+(20 alarms in all, all OK).
 
 ## Measured by hand on 2026-12-14
 
