@@ -147,6 +147,20 @@ CPU credits, as T3 servers do. That was a false alarm about load, and any new se
 the chaos runner from this project was not used there. The simulator and budget code have since been run on FutIn's CloudWatch
 request counts (the report above), not on the server.
 
+### On AWS
+
+On 2026-12-21 I ran both experiments from my machine against the demo service on a server in AWS (02's
+[server drill](../02-aws-terraform-platform/docs/dev-host-drill.md)), over the internet instead of on localhost.
+
+| Experiment | Verdict | What happened |
+|---|---|---|
+| [30% of `/checkout` fails](game-days/aws-checkout-errors.md) | **Held** | 26.8% of checkout requests failed, `/catalog` stayed at 0%, recovered 3.4 s after the fault was cleared |
+| [`/checkout` 400 ms slower](game-days/aws-checkout-latency.md) | **Failed** | 11.8% of `/catalog` requests also failed, after the 5 s client timeout, and 11.3% of checkout requests too |
+
+The second is the useful one. On localhost the same experiment holds, so the blast radius is not contained on a real network. The
+cause is not yet found. My first guess is the demo service's small connection queue: Python's `ThreadingHTTPServer` keeps 5 by
+default, and slow requests plus a real round trip leave more connections waiting. That is untested.
+
 ## Limitations and next steps
 One service, two fault types, single runs on one machine, and no real traffic mix in the experiments. Next: a downstream-dependency timeout scenario, a saturation scenario,
 and a real postmortem once there is a real incident (`postmortems/` deliberately contains only a template: it would
