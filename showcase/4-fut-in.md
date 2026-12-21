@@ -34,7 +34,7 @@ architecture and the decisions are public here, and the source is available on r
   UTC), `cpu-credits-low` for 55 minutes (a new server starts with no CPU credits and had not earned 10 yet) and `backup-missing` for 3 hours,
   until verified backups started arriving in S3.
 - **Made it observable.** Two written SLOs, an uptime probe, request counts reported every minute and CloudWatch alarms (20 across dev and production, all OK when I read AWS on
-  2026-12-14 and 2026-12-20), twelve of them error-budget burn alarms. Alarm emails go to several addresses.
+  2026-12-14, 2026-12-20 and 2026-12-21, twelve of them error-budget burn alarms). Alarm emails go to several addresses.
 - **Made data loss detectable.** Each nightly backup is restored into a scratch database and checked against a SHA-256 and
   exact row counts before it is uploaded: on 2026-12-20, all 26 nightly backups still in S3 were verified on dev (2026-11-19 to 2026-12-14, when it was paused; backups are kept 30 days) and
   10 of 10 on production (2026-12-11 to 2026-12-20).
@@ -147,6 +147,31 @@ while using about 7 of the 288 CPU credits.
 routes are cheap reads: sign-in (slow password hashing), writes and database-heavy pages were not tested. The burn-rate
 alarms are deployed and evaluating but have not fired, because real traffic never reached their thresholds. The first load
 attempt was discarded because it never connected (the script did not send the TLS hostname Caddy needs).
+
+## The dev server lost four times on 2026-12-21
+
+FutIn's own game days, on its dev server: each run terminated the server, rebuilt it with Terraform and brought the service
+and its data back. Two recovery paths, each tried before and after a round of fixes: FutIn's scripts (three manual steps,
+including a re-run of the whole CI pipeline) and its Ansible runbook (two manual steps, run on the server through SSM).
+[The full write-up](../projects/02-aws-terraform-platform/docs/futin-drill-2026-12-21.md) has every figure and caveat.
+
+| Minutes after the server was terminated | Scripts | Ansible runbook |
+|---|---|---|
+| Before the fixes: correct data back and checked | 15:32 | 36:34, after 2 manual restores |
+| After the fixes: correct data back and checked | 12:52 | 7:50, no manual fix |
+
+Before the fixes, the runbook's restore skipped itself on seeded demo data and still reported success, and the server ran
+at a CPU throttled to 10% because it had no credits. The fixes: a restore guard that counts real users, a verify step that
+compares row counts with the backup, per-task timings, and unlimited CPU credits on dev. Most of the gap after the fixes is
+the scripts re-running CI (6:29) against the runbook deploying the image already built (41 s), not Ansible itself.
+
+**What this does not prove.** One run each, on dev only, with a small database. Detection missed its 2-minute target in
+every run (2:16 at best), and health answered before the data was back. A real failure would restore the nightly backup,
+up to 24 hours old.
+
+As read on 2026-12-21, dev is running in unlimited CPU credit mode, and it still pauses itself when idle. Its outage probe
+was switched off after the drills, so dev has no outage alarm now. Production keeps its `app-down` and `backup-missing` alarms
+(20 alarms in all, all OK).
 
 ## Measured by hand on 2026-12-14
 
