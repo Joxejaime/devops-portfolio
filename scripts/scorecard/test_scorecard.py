@@ -51,10 +51,10 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(self.check()[0], 0)
 
     def test_an_old_figure_in_a_sentence_is_found(self):
-        self.edit(render.README, "4,584 requests, 0 server errors", "4,000 requests, 0 server errors")
+        self.edit(render.README, "1,109 requests, 0 server errors", "1,000 requests, 0 server errors")
         code, err = self.check()
         self.assertEqual(code, 1)
-        self.assertIn("4,000 requests", err)
+        self.assertIn("1,000 requests", err)
 
     def test_an_old_snapshot_fails_only_past_the_limit(self):
         self.assertEqual(self.check("--max-age", "6")[0], 0)

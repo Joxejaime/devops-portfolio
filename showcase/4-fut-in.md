@@ -235,16 +235,17 @@ failed task were not exercised, production has no copy of it, and the pipeline d
 
 ## Not yet proven
 
-- **Request-level numbers at real scale.** The two environments together served 4,584 requests in the week to 2026-12-13, with 0
-  server errors, which is too little to judge the SLOs or the burn-rate alarms.
+- **Request-level numbers at real scale.** The two environments together served 4,584 requests in the week to 2026-12-13
+  and 1,109 in the week to 2026-12-19, with 0 server errors, which is too little to judge the SLOs or the burn-rate alarms.
 - **A real outage.** The `app-down` alarm exists since 2026-11-28. It fired in the drill above and on production's own bring-up
   on 2026-12-10 (before anyone used it), never for an outage that affected users. It is
   built on an in-region probe because the Route 53 health check's alarm would have to live in us-east-1, which my
   organization's region policy blocks.
 - **Burn-rate alarms firing.** The twelve alarms (six per environment) are deployed and report `OK` with real traffic behind them, but no error ratio
   has reached their thresholds.
-- **Sign-in and write load**, and the database and server-loss drills, on the real server. The API-stop drill and a read
-  load test ran there; the rest ran on a development PC.
+- **Sign-in and write load on the real server.** Only a read load test ran there. The database drills (damaged backups,
+  broken live data) ran on a development PC. Losing the whole dev server did run on AWS, four times on 2026-12-21
+  ([the drills](../projects/02-aws-terraform-platform/docs/futin-drill-2026-12-21.md)), but never in production.
 - **Production under real users.** Production has deployed from `main` since 2026-12-10 and holds the closed test's
   data, copied from `dev` that day (9 accounts, 5 groups, 7 matches; the count of every table was compared, then a
   verified backup). The app is not publicly released: production's web shows the home page, the legal pages and
@@ -287,7 +288,7 @@ failed task were not exercised, production has no copy of it, and the pipeline d
 | Delivery | Deploy role trusts one branch of one repository, pinned to GitHub's immutable OIDC subject (repository ids, not just names); the image is pushed to ECR and started over SSM, no SSH, port 22 closed. The deploy job runs only after every other check passes and ends with an HTTPS smoke test |
 | Observability and SLOs (from [04](../projects/04-observability-slo)) | A request ID on every response and in error bodies, Prometheus-format `/metrics` by route (answered with 404 from outside by Caddy), two written SLOs (99.5% availability, 95% of requests under 250 ms) with the PromQL to measure them and an error-budget policy. An uptime probe (a small Lambda in the server's region that calls `/health` every 5 minutes) feeds an `app-down` alarm that emails when two probes in a row fail or the probe stops reporting. Since 2026-11-30, request counts reach CloudWatch every minute and four window alarms and two composite alarms watch the error ratio (fast burn at 7.2% over 1 hour and 5 minutes, slow burn at 3% over 6 hours and 30 minutes; a window with too few requests counts as healthy) |
 | Data safety (from [08](../projects/08-disaster-recovery-autopilot)) | Database accepts encrypted connections only; each nightly backup is restored into a scratch database and checked when it is taken, and carries a SHA-256 and exact row counts; a backup of live data that fails its integrity checks is refused; `restore.sh` runs the drill before replacing anything |
-| Reliability practice (from [07](../projects/07-sre-reliability-lab)) | Three game days with hypotheses and measured results: crashes, a memory leak and spoofed addresses, then damaged backups and broken live data (both on a development PC), then the outage and load drill on the AWS server. Runbooks per alarm, written recovery targets and a postmortem template |
+| Reliability practice (from [07](../projects/07-sre-reliability-lab)) | Game days with hypotheses and measured results: crashes, a memory leak and spoofed addresses, then damaged backups and broken live data (both on a development PC), the outage and load drill on the AWS server (2026-11-30), and four rebuilds of a lost dev server on AWS (2026-12-21), with and without the Ansible runbook ([the drills](../projects/02-aws-terraform-platform/docs/futin-drill-2026-12-21.md)). Runbooks per alarm, written recovery targets and a postmortem template |
 | Application security | Rotating refresh tokens with reuse detection, login lockout per email and address (so one attacker cannot lock the owner out) with a cap across addresses, a default rate limit on every API route, row locks so a roster never overfills. A security audit and pen test on 2026-12-08, against the production stack on a development PC (not AWS): four findings fixed (a race that could leave a group with two owners, the lockout, the missing default limit, vulnerable packages), two accepted with reasons; afterwards 119 of 119 attacks blocked (sign-in, access between groups, injection, uploads, races, exposure), 0 server errors |
 | Release readiness | Production was applied on 2026-12-10 (about $14–15 a month): a second server like dev, demo mode refused, and a real domain (futin.app), sender, moderators and alert email required before it starts. The app is named FutIn (store id `com.futin.app`); the store checklist, listing texts and privacy answers are ready. A signed Android build is in Google Play's closed test with 12 testers (since 2026-12-11; Google requires 14 days), and the Apple account is still being verified. The app ships on the phone stores only: production's web shows a FutIn home page, the legal pages and "open in FutIn" links, while the dev server keeps the whole web app |
 

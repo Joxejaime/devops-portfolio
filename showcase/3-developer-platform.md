@@ -34,9 +34,13 @@ and Terraform checks on the module and the example environments. Since 2026-12-2
 tier and runs it on a throwaway Kubernetes cluster that enforces Pod Security `restricted`. Writing that job showed that the
 generated pipeline named a scanner version that does not exist; it is fixed, and a test now covers it.
 
+On 2026-12-21 the Terraform it generates was applied unedited to a real AWS account, dev and prod: 10 resources in 7 s, a
+second plan clean, each deploy role trusting only its own branch or environment, then destroyed
+([evidence](../projects/06-self-service-platform/docs/evidence/terraform-apply-2026-12-21.md)).
+
 ## Not proven
 
-Terraform runs on AWS through FutIn (02's modules, adjusted); this module is the next step, planned for FutIn once it reaches 5,000 users, when more than one service needs its own environment. There is no portal UI — a Backstage plugin
+This module has not run for longer than a test: its environments were applied and destroyed, a budget was not created (the generated files give no alert emails), and no service has run on it. It is planned for FutIn once it reaches 5,000 users, when more than one service needs its own environment. There is no portal UI — a Backstage plugin
 or a web form could sit on top of the CLI. And this is a small purpose-built checker, not a replacement for
 OPA, Kyverno or Conftest at scale.
 

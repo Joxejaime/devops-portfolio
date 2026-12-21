@@ -59,8 +59,9 @@ fine" and "a group opens sign-up at the same minute", and I have not measured it
 ## Where the ceiling probably is
 
 1. **CPU credits, not request volume.** A `t3.micro` runs at a baseline and spends credits above it. This is the signal
-   to watch first, but nothing has used it up yet: the `cpu-credits-low` alarm on launch day fired because a new server starts with 0
-   credits, not because load spent them (corrected 2026-12-20).
+   to watch first. Load has not used it up: the `cpu-credits-low` alarm fires because a new server starts with 0 credits, on
+   production's launch day and on the dev servers rebuilt in the 2026-12-21 drills, where one ran at a throttled 10% CPU.
+   Dev has since moved to unlimited credit mode, which bills surplus credits instead of throttling; the alarm now watches those.
 2. **Sign-in and write bursts**, untested (above).
 3. **A single host.** One deploy shows about 7 s of 502; a stopped API is a full outage until restarted.
 
@@ -71,7 +72,7 @@ enough, and the record says not to move before that:
 
 | Condition | Where it stands on 2026-12-20 |
 |---|---|
-| The CPU credit alarm fires repeatedly, or the server needs more than a `t3.small` | Not met. The alarm has fired once, because a new server starts with no credits. Both servers are still a `t3.micro` |
+| The CPU credit alarm fires repeatedly, or the server needs more than a `t3.small` | Not met. The alarm has fired only on new servers, which start with no credits (production's launch day, and the dev rebuilds of 2026-12-21), never from load. Both servers are still a `t3.micro` |
 | Real users depend on the app, and losing a day of data or a few minutes of downtime is no longer acceptable | Not met, and this one is a judgement. It is a closed test with 20 accounts (counted 2026-12-14); backups are nightly and a deploy costs about 7 s of errors |
 | The app earns enough to cover about $40 to $50 a month of infrastructure | Not met. The paid plan is not on sale |
 
