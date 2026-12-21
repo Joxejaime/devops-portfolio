@@ -11,7 +11,7 @@ applies only through a protected environment, authenticated with short-lived OID
 | Keyless OIDC roles (one plan role, one apply role per environment), state bucket bootstrap, VPC module | **Applied to a real AWS account** (adapted, in the private FutIn repository) and deployed through by GitHub Actions on every push to `dev`, and since 2026-12-10 to a second environment, production, from `main`. Since 2026-11-28 its infrastructure changes also go through a plan-on-push, manual-apply pipeline in a GitHub Environment (its latest run, on 2026-12-14: Checkov 425 passed, 0 failed, 64 skipped with written reasons) |
 | Network, single-server and ECS service modules | 22 `terraform test` runs on GitHub against a mocked AWS provider (8, 5 and 9: subnet maths, NAT count, no port 22, encrypted disk, a role that cannot delete snapshots, private tasks, rollback of a bad release, input validation) |
 | Ansible roles that turn an empty Ubuntu 24.04 into the running service, and restore its data | **Run in CI in containers**: lint, set up, lose, recover, a second run that changes nothing, checks. Project 08 also [loses a whole server](../08-disaster-recovery-autopilot#losing-the-whole-server) and rebuilds it with them |
-| The same roles on AWS (`envs/dev-host`, through Session Manager) | **Written, not yet run against real infrastructure.** FutIn rebuilds its server with its own scripts, not with these roles |
+| The same roles on AWS (`envs/dev-host`, through Session Manager) | **Run on AWS on 2026-12-21** ([drill](docs/dev-host-drill.md)): an empty server set up in 261 s, a second run with 0 changes, then the server deleted with its disk and rebuilt with its data in 381 s. Steps run by hand, not by drpilot. FutIn runs its own copy of the roles on the server itself |
 | Every module and environment | `fmt`, wiring check, `init` and `validate` for bootstrap, dev, dev-host and prod, TFLint and Checkov on every change |
 | ECS Fargate service, ALB, autoscaling, multi-AZ and prod layout | **Applied to a real AWS account, tested and deleted** on 2026-12-20 ([results](docs/aws-drill.md)): a rollout, an automatic rollback of a broken release and the loss of a task, with all 909 requests answered. It does not run permanently, autoscaling was not triggered, and the `ecs-service` module has no `terraform test` runs |
 | `terraform plan` and `apply` in this repository's CI | Skipped here: no AWS role is configured for this repository. They run in FutIn's account |
@@ -94,7 +94,7 @@ ansible-playbook -i inventory/local.yml recover.yml   # on the server itself, st
 | inventory | Name tag, region, file-transfer bucket, snapshot store |
 
 **What the container tests do not prove:** the Session Manager connection, the instance role reading S3, swap (a container
-cannot add it) and real timings. Docker comes from its repository at the current version, not a pinned one.
+cannot add it) and real timings. The [AWS drill](docs/dev-host-drill.md) covered the first, the second and the timings. Docker comes from its repository at the current version, not a pinned one.
 
 ## Use it
 ```bash
@@ -137,5 +137,5 @@ protection (a variable: on in prod, off in dev). Those that are real hardening w
 
 ## Next improvements
 Remote module versioning, per-environment IAM boundary for the apply role, WAF on the ALB, Secrets
-Manager integration for the task, a Route 53 + ACM module, cost estimation (Infracost) in PRs, and a
-first run of `envs/dev-host` with Ansible on a real server.
+Manager integration for the task, a Route 53 + ACM module, cost estimation (Infracost) in PRs, and
+`host-rebuild-dev` driven by drpilot on AWS rather than by hand.
