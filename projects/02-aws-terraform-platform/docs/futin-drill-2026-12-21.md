@@ -94,7 +94,10 @@ service has no demo accounts to leave out.
 
 - **The app reports healthy before its data is back:** about 25 s early in run 4, about 1 minute early in run 3. Meanwhile it
   serves demo data. Health is not a sign that the data is right, so MTTR, not RTO, is the honest figure.
-- **Detection missed its target in every run:** 2:16 at best, against 2:00.
+- **Detection missed its target in every run:** 2:16 at best, against 2:00. These times come from a probe added to dev for the
+  drills, which checked every minute (it is off now). Production probes every 5 minutes and alarms after 2 failures in a row, so
+  it would take about 10 minutes to detect the same failure, by design. A faster setting for production is written but not
+  applied (read 2026-12-21).
 - **Recovery still needs manual starts:** two for Ansible, three for the scripts.
 - **Not fixed in this project's roles:** a seeded database with *more* rows than the snapshot would still pass the comparison, and
   nothing stops a snapshot of wrong data from being taken.
