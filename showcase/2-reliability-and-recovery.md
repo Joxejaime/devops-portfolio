@@ -35,7 +35,8 @@ monthly budget. The delay is the price of the one-hour window and is worth defen
 is what stops a blip from waking someone. Both game-day hypotheses held on localhost. Against a server on AWS (2026-12-21) the latency one failed: a slow `/checkout`
 also failed 11.8% of `/catalog` requests. A code audit fixed two timing bugs in the runner and made the report name each
 failure. With that, the failures were reproduced on my machine: the requests never connected and the service never saw
-them. They were lost in Docker Desktop's port forwarding, which the test client used, not in the service. This is not yet
+them. They were lost in Docker Desktop's port forwarding, which the test client used, not in the service. On a Linux runner
+without Docker Desktop, the same test lost nothing in 10 runs. This is not yet
 confirmed on AWS. The reports also record flaws found
 in the chaos runner itself, including an untested blast-radius claim and a "recovery time" that was really
 just the window length.

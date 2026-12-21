@@ -212,8 +212,8 @@ I claim nothing that has not run. Each component README has its own table of wha
   after one hour of normal traffic. The game-day method is used on FutIn.
   *Ran on:* GitHub Actions; the method on FutIn. On AWS on 2026-12-21, a slow `/checkout` also failed 11.8% of
   `/catalog` requests. I reproduced this on my machine: the requests never connected, and the service never saw them.
-  They were lost in Docker Desktop's port forwarding, which the test client used, not in the service
-  ([details](projects/07-sre-reliability-lab#on-aws)). *Not proven yet:* the same result on AWS, with a client that
+  They were lost in Docker Desktop's port forwarding, which the test client used, not in the service. The same test on a Linux runner
+  without Docker Desktop lost nothing in 10 runs ([details](projects/07-sre-reliability-lab#on-aws)). *Not proven yet:* the same result on AWS, with a client that
   does not use Docker Desktop.
 - **[08](projects/08-disaster-recovery-autopilot) DR autopilot.** 104 tests run against a real PostgreSQL. Three
   recovery drills have committed postmortem drafts. A full server was lost and rebuilt on containers, with its data.

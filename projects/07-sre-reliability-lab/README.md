@@ -198,6 +198,12 @@ With the fixed runner, I ran the same experiment many times on my machine, in tw
 | Docker Desktop's published port | 70 ms | 7 (1 gave no result) | 5 of 6 | 0%, 1%, 2%, 6%, 8%, 11% | `connect timeout` |
 | Container to container on one Docker network | 70 ms | 4 | 0 of 4 | 0% each time | - |
 | Docker Desktop's published port | none | 1 | 0 of 1 | 0% | - |
+| Linux runner, published port (no Docker Desktop) | 70 ms | 6 | 0 of 6 | 0% each time | - |
+| Linux runner, container to container | 70 ms | 4 | 0 of 4 | 0% each time | - |
+
+The two Linux rows ran on a GitHub-hosted runner on 2026-12-21 ([run](https://github.com/Joxejaime/devops-portfolio/actions/runs/50884866657)),
+with the same commands and the same 70 ms delay. Docker's normal port publishing on Linux lost nothing, so the failures
+come from Docker Desktop's forwarding, not from port publishing in general.
 
 In the three runs with the most failures, checkout also failed (9% to 10%), and
 the service counted 95, 96 and 90 `/catalog` requests for 102 sent: about one fewer for each failure. Those requests never
@@ -210,7 +216,7 @@ rate (11.3% and 11.8%), only during the fault, and every failure stopped at the 
 So the fault stays inside the service. The failures came from the network path of the test client.
 The runner's report now says this by itself when the failed requests never connected and the service did not count them.
 
-*What this does not prove:* I did not run the experiment on AWS again. The AWS run's own failure kinds and service count
+*What this does not prove:* I did not run the experiment on AWS again. The Linux runner had no real network between client and server, only the added delay. The AWS run's own failure kinds and service count
 were not recorded, because the runner did not record them then. To confirm it, run the runner on AWS from a client that
 is not behind Docker Desktop, for example a Linux host or the server itself.
 
