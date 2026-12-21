@@ -61,13 +61,18 @@ enough credits. Nothing here shows that Ansible is faster or slower than the scr
 - Per-task timings.
 - Enough CPU credits for drills.
 
-**Fixes for this project's roles (not done yet):**
-- A skipped restore must say so.
-- `verify` must compare row counts with the snapshot's manifest.
-- The restore must be able to take a named snapshot rather than only the newest.
-- The playbook must print per-task timings.
+**Fixes in this project's roles (done on 2026-12-21, proven in CI on containers, not yet on AWS or in FutIn):**
+- Before skipping, `restore` compares the data it would keep with the newest snapshot. If any table has fewer rows, the run
+  stops and says why. A skip that goes ahead prints `RESTORE SKIPPED` with the comparison.
+- `verify` requires at least the row counts of the snapshot just restored (or the newest).
+- `-e restore_snapshot=NAME` restores only that snapshot, so a newer snapshot of wrong data can be passed over.
+- `profile_tasks` prints every task's time.
 
-This page will say "applied, adjusted, defects fixed" only after a rerun passes.
+Molecule replays the drill's two defects on every change: it leaves less data than the snapshot holds and requires the run to
+stop, then snapshots that wrong data and requires the named restore to bring back the right one. Not fixed: a seeded database
+with more rows than the snapshot would still pass the comparison, and nothing stops a snapshot of wrong data from being taken.
+
+FutIn's status stays "defects found, fixes in progress" until its rerun passes.
 
 ## What this does not prove
 

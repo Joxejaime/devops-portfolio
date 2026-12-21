@@ -65,13 +65,15 @@ runbook as code:
 |---|---|---|
 | `baseline` | Packages, swap, Docker | the order of FutIn's own first-boot script |
 | `deploy` | `release-tracker`, PostgreSQL, the orders service and a nightly snapshot | the image [01](../01-secure-cicd-pipeline) signed, at the digest [03](../03-k8s-gitops) promoted after checking the signature, so recovering is not a way around the release gates |
-| `restore` | The newest snapshot that proves itself | [08](../08-disaster-recovery-autopilot)'s `recover.py` |
-| `verify` | Health, data checks and a test order; changes nothing | 08's data checks |
+| `restore` | The newest snapshot that proves itself, or one named with `-e restore_snapshot=NAME` | [08](../08-disaster-recovery-autopilot)'s `recover.py` |
+| `verify` | Health, data checks, row counts at least the restored snapshot's, and a test order; changes nothing | 08's data checks |
 
 - **Safe to repeat.** A second run changes nothing. `restore` only fills an empty database; replacing live data takes
-  `-e restore_replace_data=true`, and a copy of what is replaced stays on the server. That guard has a known defect:
-  an app that seeds data at start makes the database look live, so the restore is skipped and the run still passes.
-  [FutIn's drill](docs/futin-drill-2026-12-21.md) hit exactly that; the fix (a visible skip and row counts checked against the manifest) is not done yet.
+  `-e restore_replace_data=true`, and a copy of what is replaced stays on the server. Data it would keep must hold
+  at least as many rows as the newest snapshot, or the run stops and says why: an app that seeds demo data at start makes a
+  new database look in use, which is how [FutIn's drill](docs/futin-drill-2026-12-21.md) skipped its restore and still passed.
+  Molecule now replays that case in CI. A seeded database with *more* rows than the snapshot would still pass.
+- **Per-task timings.** `ansible.cfg` turns on `profile_tasks`, so every run ends with its slowest tasks.
 - **No SSH.** It connects through Session Manager and finds the server by its Name tag, so a replacement needs no edit.
   Or it runs on the server itself ([`inventory/local.yml`](ansible/inventory/local.yml)), started by SSM Run Command: no
   transfer bucket and no extra permission. FutIn runs its copy of these roles that way.

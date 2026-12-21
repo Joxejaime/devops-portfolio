@@ -1,4 +1,9 @@
 verify_app_dir: /opt/release-tracker
 verify_urls: ["http://127.0.0.1:8080/healthz", "http://127.0.0.1:8090/healthz"]
+# The snapshot the live data must hold at least as many rows as: the one just restored, else the newest.
+# Empty skips the comparison (a first install that has no snapshot yet).
+verify_against: "{{ restore_snapshot_used | default('newest') }}"
 # Checks the data, not only the service. It must leave nothing behind.
-verify_command: docker compose run --rm -T recovery validate --smoke-url http://orders:8090
+verify_command: >-
+  docker compose run --rm -T recovery validate --smoke-url http://orders:8090
+  {{ ('--against ' ~ (verify_against | quote) ~ ' --at-least') if verify_against | length > 0 else '' }}

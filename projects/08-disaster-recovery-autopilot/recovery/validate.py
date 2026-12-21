@@ -3,7 +3,9 @@
 A restore that exits 0 and a service that answers /healthz prove very little. These checks look at the data:
 
     schema       the expected tables exist
-    row counts   equal what the snapshot's manifest recorded (catches truncated or tampered restores)
+    row counts   equal what the snapshot's manifest recorded (catches truncated or tampered restores), or, for live
+                 data that has moved on since, at least as many rows as it recorded (catches a database that only
+                 looks in use, such as one an application filled with demo data when it started)
     orphans      no order item points at a missing order
     totals       every order's total equals the sum of its items (a business invariant no health check sees)
     write path   (optional) the service accepts a new order after recovery, and the row really lands
@@ -38,8 +40,9 @@ def table_counts(conn: psycopg.Connection) -> dict[str, int]:
     return {t: conn.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in TABLES}  # noqa: S608  (fixed table names)
 
 
-def validate(url: str, manifest: dict | None = None, smoke_url: str | None = None) -> tuple[list[Check], dict]:
-    """Run every check against the database at `url`. Returns the checks and the facts they measured."""
+def validate(url: str, manifest: dict | None = None, smoke_url: str | None = None, at_least: bool = False) -> tuple[list[Check], dict]:
+    """Run every check against the database at `url`. Returns the checks and the facts they measured.
+    With at_least, each table needs at least the rows the manifest recorded rather than exactly as many."""
     checks: list[Check] = []
     facts: dict = {}
     try:
@@ -60,11 +63,17 @@ def validate(url: str, manifest: dict | None = None, smoke_url: str | None = Non
             checks.append(Check("row counts", True, ", ".join(f"{t}={n}" for t, n in counts.items()) + " (no manifest to compare)"))
         else:
             expected = manifest.get("tables", {})
-            wrong = {t: (counts[t], expected.get(t)) for t in TABLES if counts[t] != expected.get(t)}
-            if wrong:
-                detail = "differ from manifest: " + ", ".join(f"{t} has {got}, manifest says {want}" for t, (got, want) in wrong.items())
+            name = manifest.get("name", "the manifest")
+            if at_least:
+                wrong = {t: (counts[t], expected.get(t)) for t in TABLES if expected.get(t) is None or counts[t] < expected[t]}
+                ok_detail, bad_detail, says = f"at least {name}'s: ", f"fewer than {name}: ", "it has"
             else:
-                detail = "match manifest: " + ", ".join(f"{t}={n}" for t, n in counts.items())
+                wrong = {t: (counts[t], expected.get(t)) for t in TABLES if counts[t] != expected.get(t)}
+                ok_detail, bad_detail, says = "match manifest: ", "differ from manifest: ", "manifest says"
+            if wrong:
+                detail = bad_detail + ", ".join(f"{t} has {got}, {says} {want}" for t, (got, want) in wrong.items())
+            else:
+                detail = ok_detail + ", ".join(f"{t}={n}" for t, n in counts.items())
             checks.append(Check("row counts", not wrong, detail))
 
         orphans = conn.execute("SELECT count(*) FROM order_items i LEFT JOIN orders o ON o.id = i.order_id WHERE o.id IS NULL").fetchone()[0]

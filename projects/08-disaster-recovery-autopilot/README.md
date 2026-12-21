@@ -60,7 +60,7 @@ Python 3.11+. The integration tests and drills also need PostgreSQL 14+ server a
 ```bash
 make install        # pyyaml, psycopg, pytest, ruff
 make test           # fast tests, no PostgreSQL needed
-make test-all       # 101 tests incl. real-PostgreSQL integration and all three drills (about 45 s)
+make test-all       # 104 tests incl. real-PostgreSQL integration and all three drills (about 45 s)
 make check          # validate every playbook
 make drills         # the three drills; drafts land in postmortems/drills/
 make replay         # a sample Alertmanager incident with no playbook: the escalation path
@@ -179,7 +179,7 @@ is what the RPO check reads.
 
 | Verified (run in the build environment) | Not verified |
 |---|---|
-| 101 tests (100 pass and 1 is skipped in CI, which cannot bind IPv6 loopback): engine, playbooks, renderer, server, publisher, and real-PostgreSQL 16 tests of snapshot, restore, validation, restore-test and the service | **Terraform:** `infra/backup-bucket` had no `fmt`, `validate` or TFLint run in the build environment (no Terraform binary here); CI now runs all three on it (job "Backup bucket module") and passes |
+| 104 tests (103 pass and 1 is skipped in CI, which cannot bind IPv6 loopback): engine, playbooks, renderer, server, publisher, and real-PostgreSQL 16 tests of snapshot, restore, validation, restore-test and the service | **Terraform:** `infra/backup-bucket` had no `fmt`, `validate` or TFLint run in the build environment (no Terraform binary here); CI now runs all three on it (job "Backup bucket module") and passes |
 | All three drills run end to end against a real PostgreSQL server; their drafts are committed | **AWS:** nothing was applied or stored; the S3 store is tested only against a stand-in `aws` script that checks the commands drpilot issues, not against S3 |
 | Corrupt and poisoned snapshots are skipped; with none left the restore refuses and touches nothing | **`infra-reapply-dev` and `k8s-rollback-crashloop`** run only against stub `terraform`/`kubectl`: argument order, the path into 02/03, and that prod is not matched |
 | A whole server lost and rebuilt, with 02's real Ansible roles, on containers (CI job "Lose a whole server and rebuild it") | **`host-rebuild-dev` driven by drpilot on AWS.** Its steps did run on AWS on 2026-12-21, by hand: a server deleted and rebuilt with its data in 381 s ([02's drill](../02-aws-terraform-platform/docs/dev-host-drill.md)). In FutIn's own dev drill the Ansible restore [did not pass](../02-aws-terraform-platform/docs/futin-drill-2026-12-21.md): it skipped itself on seeded demo data, and a backup of wrong data became the newest one |

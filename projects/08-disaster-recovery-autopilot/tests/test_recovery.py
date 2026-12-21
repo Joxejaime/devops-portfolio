@@ -117,6 +117,41 @@ def test_restore_detects_a_manifest_that_disagrees_with_the_dump_contents(popula
         snapshots.restore(populated, store, log=lambda _m: None)
 
 
+def test_restore_takes_the_named_snapshot_even_when_a_newer_one_holds_wrong_data_that_passes(populated, store):
+    # FutIn's drill of 2026-12-21: a snapshot of demo data became the newest, and "restore the newest" restored it.
+    good = snapshots.take(populated, store, log=lambda _m: None)
+    time.sleep(1.1)
+    sql(populated, "DELETE FROM order_items WHERE order_id > 1; DELETE FROM orders WHERE id > 1")
+    snapshots.take(populated, store, log=lambda _m: None)  # valid data, just not the right data
+    facts = snapshots.restore(populated, store, name=good["name"], log=lambda _m: None)
+    assert facts["snapshot"] == good["name"] and facts["rows_orders"] == 3
+    with pytest.raises(RecoveryError, match="no snapshot named"):
+        snapshots.restore(populated, store, name="orders-20000101T000000Z", log=lambda _m: None)
+
+
+def test_at_least_catches_a_database_that_only_looks_in_use(populated, store, orders_service):
+    # FutIn's drill: the app seeded demo data into the new database, so a restore guard took it for live data.
+    manifest = snapshots.take(populated, store, log=lambda _m: None)
+    post_order(orders_service, 4)  # live data that moved on since the snapshot passes
+    checks, _ = validate(populated, manifest, at_least=True)
+    assert all(c.ok for c in checks), checks
+    assert not all(c.ok for c in validate(populated, manifest)[0])  # an exact comparison would refuse it
+    sql(populated, "DELETE FROM order_items WHERE order_id > 1; DELETE FROM orders WHERE id > 1")
+    failed = [c for c in validate(populated, manifest, at_least=True)[0] if not c.ok]
+    assert [c.name for c in failed] == ["row counts"] and "orders has 1, it has 3" in failed[0].detail
+
+
+def test_cli_validate_compares_with_a_snapshot_in_the_store(populated, store, capsys):
+    name = snapshots.take(populated, store, log=lambda _m: None)["name"]
+    assert cli.main(["--store", str(store), "validate", "--against", "newest", "--at-least"]) == 0
+    assert json.loads(capsys.readouterr().out.strip().splitlines()[-1])["facts"]["compared_with"] == name
+    sql(populated, "DELETE FROM order_items WHERE order_id > 1; DELETE FROM orders WHERE id > 1")
+    assert cli.main(["--store", str(store), "validate", "--against", name, "--at-least"]) == 1
+    assert "FAIL  row counts: fewer than" in capsys.readouterr().out
+    assert cli.main(["--store", str(store), "validate", "--at-least"]) == 1
+    assert "--at-least needs" in capsys.readouterr().err
+
+
 def test_validation_catches_each_kind_of_damage(populated):
     assert all(c.ok for c in validate(populated)[0])
     sql(populated, "UPDATE orders SET total_cents = 1 WHERE id = 1")

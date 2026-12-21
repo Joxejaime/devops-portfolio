@@ -45,7 +45,7 @@ It deliberately refuses to guess. Root cause, plain-language impact and action-i
 explicit `TODO (human)` sections, because an automated postmortem that invents a root cause is confident
 fiction.
 
-**Measured:** 101 tests (100 pass, 1 skipped on GitHub's runners, which cannot bind IPv6 loopback) against a real PostgreSQL 16 server, and three disaster-recovery drills whose
+**Measured:** 104 tests (103 pass, 1 skipped on GitHub's runners, which cannot bind IPv6 loopback) against a real PostgreSQL 16 server, and three disaster-recovery drills whose
 postmortem drafts are committed — a clean restore, a poisoned backup that was skipped, and a rotted backup
 that was refused and escalated rather than restored. A fourth drill loses [the whole server](../projects/08-disaster-recovery-autopilot#losing-the-whole-server):
 02's Ansible roles rebuild it and the data comes back from a snapshot, on containers in CI, and once by hand on AWS
@@ -55,7 +55,7 @@ that was refused and escalated rather than restored. A fourth drill loses [the w
 
 All three workflows run on GitHub and pass: 52 tests, an image build and HIGH/CRITICAL scan, and a compose-stack
 provider-outage drill for 05; 43 tests including live chaos experiments against the running demo service, plus
-`promtool check rules`, for 07; and lint, playbook validation and the 101-test real-PostgreSQL suite for 08 (100 pass, 1
+`promtool check rules`, for 07; and lint, playbook validation and the 104-test real-PostgreSQL suite for 08 (103 pass, 1
 skipped in CI). CI also runs 08's three recovery drills end to end on every change and keeps their postmortem drafts as
 build artifacts. In 05's CI drill the primary provider fails every call, all requests are still answered through the
 fallback, `PrimaryProviderCircuitOpen` fires 65 s after the fault and resolves after recovery. The 180-request run quoted

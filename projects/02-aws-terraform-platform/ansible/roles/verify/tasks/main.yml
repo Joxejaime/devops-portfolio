@@ -7,7 +7,8 @@
   delay: 2
   until: verify_answer is succeeded
 
-# A health check cannot tell a restored database from an empty one, so the data is checked as well.
+# A health check cannot tell a restored database from an empty one, or from one filled with demo data, so the data is
+# checked as well, and its row counts are compared with the snapshot.
 - name: Check the data and write through the service
   ansible.builtin.command:
     cmd: "{{ verify_command }}"
