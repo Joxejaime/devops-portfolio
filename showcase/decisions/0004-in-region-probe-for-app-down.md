@@ -1,6 +1,6 @@
 # 0004. An in-region probe drives the `app-down` alarm
 
-**Status:** accepted (alarm in place since 2026-11-28).
+**Status:** accepted (alarm in place since 2026-11-28; made faster on 2026-12-21, see Update).
 
 ## Context
 The alarm for "the site is down" is the one that must page. Route 53 health checks publish their metrics only in
@@ -24,3 +24,8 @@ metric after two failures in a row. Route 53 health checks still exist on produc
 ## What would change it
 Real users who expect the site up during matches. At that point a one-minute probe, or paging on a single failure, is worth
 its false pages, and the burn-rate alarms (which have never fired) become the main signal.
+
+## Update, 2026-12-21
+Production's probe now runs every minute and tries again 5 s after a failed check. `app-down` fires when one run fails
+both tries. The retry is there so one lost request does not page. Applied to production at about 20:12 UTC. The new
+detection time is not measured yet, and alarm email delivery was not checked again after the change.
