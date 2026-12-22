@@ -182,7 +182,9 @@ I claim nothing that has not run. Each component README has its own table of wha
 
 - **[01](projects/01-secure-cicd-pipeline/README.md) Secure CI/CD.** The Trivy gate found four fixable HIGH CVEs on its first run.
   The image is published by digest, with a keyless cosign signature and provenance.
-  *Ran on:* GitHub Actions. FutIn uses the same gate structure.
+  *Ran on:* GitHub Actions. FutIn uses the same gate structure. To test that the pipeline can move to another CI tool without losing a gate,
+  a GitLab CI port ran on GitLab.com on 2026-12-22: all 6 gate jobs passed ([details](projects/01-secure-cicd-pipeline/README.md#verification-status)).
+  *Not proven yet:* the port's publish-and-sign job.
 - **[02](projects/02-aws-terraform-platform/README.md) AWS platform.** The keyless OIDC deploy and the plan/apply pipeline are
   applied to a real AWS account (changed for FutIn). 22 `terraform test` runs pass. Ansible roles configure a single
   server. They are tested in containers, and they ran once on AWS: a lost server was rebuilt with its data in 381 s.

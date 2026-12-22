@@ -66,9 +66,9 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Scan the full history with gitleaks
+        # The action scans only the commits in a push or PR; this scans every commit, like the GitLab job.
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.24.3 git --redact --verbose /repo
 
   build-scan:
     name: Build, scan, SBOM
