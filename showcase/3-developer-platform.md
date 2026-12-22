@@ -7,7 +7,7 @@ command and gets a production-shaped service: code, tests, a hardened container,
 pipeline and a runbook. The guardrails are code, so the same rules that shape a new service also audit an old
 one.
 
-Built from [06](../projects/06-self-service-platform)
+Built from [06](../projects/06-self-service-platform/README.md)
 
 ![Make the secure path the easy path](schematics/3-developer-platform.svg)
 

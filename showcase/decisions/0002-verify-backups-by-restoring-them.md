@@ -4,7 +4,7 @@
 
 ## Context
 A backup that has never been restored is an assumption. FutIn's database holds real accounts, so a backup job that exits 0
-is not enough evidence. This is the idea behind project [08](../../projects/08-disaster-recovery-autopilot), carried onto
+is not enough evidence. This is the idea behind project [08](../../projects/08-disaster-recovery-autopilot/README.md), carried onto
 the real server as shell scripts.
 
 ## Decision

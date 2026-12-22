@@ -4,20 +4,20 @@ This repository holds **eight components**, grouped into three projects. This fo
 what each component is, what order to read them in, and what each one actually proves. The components are
 siblings of this folder.
 
-> Looking for the reading view rather than the parts list? [`showcase/`](../../showcase) presents the same
+> Looking for the reading view rather than the parts list? [`showcase/`](../../showcase/README.md) presents the same
 > work as the three projects a reviewer meets first.
 
 ## Pick a path
 
-**Short on time (10 minutes).** Read project [01](../01-secure-cicd-pipeline) for delivery and
-[04](../04-observability-slo) for operations. Between them they show the two halves of the job.
+**Short on time (10 minutes).** Read project [01](../01-secure-cicd-pipeline/README.md) for delivery and
+[04](../04-observability-slo/README.md) for operations. Between them they show the two halves of the job.
 
 **Reviewing for a role.** Follow the order below. It is the order of the lifecycle: 01 to 04 build and run a service, 05 to 08 keep it running and make the next one easier.
 
 **Looking for depth in one area.** Jump straight to the project that matches: resilience patterns in
-[05](../05-ai-reliability-platform), platform engineering in [06](../06-self-service-platform),
-SLO practice in [07](../07-sre-reliability-lab), automated disaster recovery and postmortems in
-[08](../08-disaster-recovery-autopilot).
+[05](../05-ai-reliability-platform/README.md), platform engineering in [06](../06-self-service-platform/README.md),
+SLO practice in [07](../07-sre-reliability-lab/README.md), automated disaster recovery and postmortems in
+[08](../08-disaster-recovery-autopilot/README.md).
 
 ## One lifecycle
 
@@ -52,10 +52,10 @@ provision the platform, deploy it with GitOps, then observe it against SLOs.
 
 | # | Project | Skills shown |
 |---|---|---|
-| 01 | [Secure CI/CD pipeline](../01-secure-cicd-pipeline) | GitHub Actions, Docker hardening, Trivy, SBOM, cosign, provenance |
-| 02 | [AWS platform with Terraform](../02-aws-terraform-platform) | IaC modules, VPC, ECS Fargate, ALB, autoscaling, OIDC, remote state, Ansible roles tested with Molecule |
-| 03 | [Kubernetes and GitOps](../03-k8s-gitops) | Kustomize, Argo CD, Pod Security, NetworkPolicy, HPA/PDB, policy-as-code |
-| 04 | [Observability and SLOs](../04-observability-slo) | Prometheus, Alertmanager, Grafana, burn-rate alerts, logs and traces (OpenTelemetry Collector, Loki, Tempo), runbooks, game day |
+| 01 | [Secure CI/CD pipeline](../01-secure-cicd-pipeline/README.md) | GitHub Actions, Docker hardening, Trivy, SBOM, cosign, provenance |
+| 02 | [AWS platform with Terraform](../02-aws-terraform-platform/README.md) | IaC modules, VPC, ECS Fargate, ALB, autoscaling, OIDC, remote state, Ansible roles tested with Molecule |
+| 03 | [Kubernetes and GitOps](../03-k8s-gitops/README.md) | Kustomize, Argo CD, Pod Security, NetworkPolicy, HPA/PDB, policy-as-code |
+| 04 | [Observability and SLOs](../04-observability-slo/README.md) | Prometheus, Alertmanager, Grafana, burn-rate alerts, logs and traces (OpenTelemetry Collector, Loki, Tempo), runbooks, game day |
 
 These four share one small service (`release-tracker`, built in project 01). Projects 02 to 04 use its image
 or its `/metrics` endpoint, so unlike the rest of the repository they are meant to be read together.
@@ -66,10 +66,10 @@ The second half of the lifecycle. 08 works directly on 01 to 04. 05, 06 and 07 g
 
 | # | Project | Skills shown |
 |---|---|---|
-| 05 | [AI reliability platform](../05-ai-reliability-platform) | Retries with jitter, circuit breaker, fallback, rate limits and budgets, measured outage drill |
-| 06 | [Self-service platform](../06-self-service-platform) | Service scaffolding, policy-as-code with rule IDs, service catalog, Terraform environments |
-| 07 | [SRE reliability lab](../07-sre-reliability-lab) | SLOs as code, generated burn-rate alerts, incident simulator, chaos experiments, game days |
-| 08 | [Disaster recovery autopilot](../08-disaster-recovery-autopilot) | Alert-driven recovery playbooks, PostgreSQL restores proven in a scratch database, data validation, RTO/RPO checks, automatic postmortem drafts, DR drills; rebuilds a lost server from 01, 02, 03 and 04 |
+| 05 | [AI reliability platform](../05-ai-reliability-platform/README.md) | Retries with jitter, circuit breaker, fallback, rate limits and budgets, measured outage drill |
+| 06 | [Self-service platform](../06-self-service-platform/README.md) | Service scaffolding, policy-as-code with rule IDs, service catalog, Terraform environments |
+| 07 | [SRE reliability lab](../07-sre-reliability-lab/README.md) | SLOs as code, generated burn-rate alerts, incident simulator, chaos experiments, game days |
+| 08 | [Disaster recovery autopilot](../08-disaster-recovery-autopilot/README.md) | Alert-driven recovery playbooks, PostgreSQL restores proven in a scratch database, data validation, RTO/RPO checks, automatic postmortem drafts, DR drills; rebuilds a lost server from 01, 02, 03 and 04 |
 
 Projects 01 and 04 overlap in topic with 05 and 07, but run separately. 01 and 04 are the more recent and more
 carefully verified; 05 and 07 go further into resilience patterns and chaos practice.

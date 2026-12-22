@@ -1,6 +1,6 @@
 # Observability: reuse project 04, do not rebuild it
 
-Detection, alert routing and paging already live in [project 04](../../04-observability-slo). Project 08 adds only what
+Detection, alert routing and paging already live in [project 04](../../04-observability-slo/README.md). Project 08 adds only what
 it needs on top:
 
 | File | Merge into | Purpose |

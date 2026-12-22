@@ -4,7 +4,7 @@ This folder is the reading view of the portfolio. Start with the live product. T
 is built from. Each page says what is proven and what is not.
 
 The folders in [`../projects`](../projects) are the engineering record: eight stages of
-[one delivery lifecycle](../projects/00-start-here#one-lifecycle). Each folder has its own tests, documents and CI workflow.
+[one delivery lifecycle](../projects/00-start-here/README.md#one-lifecycle). Each folder has its own tests, documents and CI workflow.
 
 ## Reading order
 

@@ -9,7 +9,7 @@ with a NAT gateway, before the first user.
 
 ## Decision
 One `t3.micro` per environment running the API, PostgreSQL and Caddy in containers, with the VPC module, ECR, S3, Parameter
-Store and alarms in Terraform adapted from [02](../../projects/02-aws-terraform-platform). The image, settings and backups
+Store and alarms in Terraform adapted from [02](../../projects/02-aws-terraform-platform/README.md). The image, settings and backups
 are kept portable so the move to ECS and RDS does not change them.
 
 ## Alternatives
