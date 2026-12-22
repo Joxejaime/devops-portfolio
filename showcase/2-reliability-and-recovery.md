@@ -6,12 +6,12 @@
 provider is down, a lab that states reliability as numbers and rehearses failure against them, and an
 autopilot that drives the recovery and writes the postmortem draft with the timeline it actually observed.
 
-Built from [05](../projects/05-ai-reliability-platform) · [07](../projects/07-sre-reliability-lab) ·
-[08](../projects/08-disaster-recovery-autopilot)
+Built from [05](../projects/05-ai-reliability-platform/README.md) · [07](../projects/07-sre-reliability-lab/README.md) ·
+[08](../projects/08-disaster-recovery-autopilot/README.md)
 
 ![What happens when it breaks: stay up, prove it, recover](schematics/2-reliability-and-recovery.svg)
 
-## Stay up · [05 AI reliability platform](../projects/05-ai-reliability-platform)
+## Stay up · [05 AI reliability platform](../projects/05-ai-reliability-platform/README.md)
 
 An AI-backed service built so the chat endpoint is the least interesting part. Retries use full jitter and
 deadlines; each provider sits behind its own circuit breaker with a half-open probe; a fallback provider takes
@@ -24,7 +24,7 @@ median against about 140 ms healthy — and that trade is the point: a slower an
 single local run demonstrating behaviour, not a capacity benchmark, and the providers are mocks. A short
 [drill with real models](../projects/05-ai-reliability-platform/docs/live-drill.md) on Amazon Bedrock showed the same failover.
 
-## Prove it · [07 SRE reliability lab](../projects/07-sre-reliability-lab)
+## Prove it · [07 SRE reliability lab](../projects/07-sre-reliability-lab/README.md)
 
 One SLO file is the source of truth for the Prometheus recording rules, the burn-rate thresholds and the
 error-budget maths. A simulator replays incidents through those alert policies, and a chaos runner injects
@@ -41,7 +41,7 @@ confirmed on AWS. The reports also record flaws found
 in the chaos runner itself, including an untested blast-radius claim and a "recovery time" that was really
 just the window length.
 
-## Recover · [08 Disaster recovery autopilot](../projects/08-disaster-recovery-autopilot)
+## Recover · [08 Disaster recovery autopilot](../projects/08-disaster-recovery-autopilot/README.md)
 
 `drpilot` takes alerts from the monitoring in project 04, opens an incident, runs the matching recovery
 playbook, and only calls a service recovered after consecutive healthy probes **and** passing data checks.
@@ -54,7 +54,7 @@ fiction.
 
 **Measured:** 104 tests (103 pass, 1 skipped on GitHub's runners, which cannot bind IPv6 loopback) against a real PostgreSQL 16 server, and three disaster-recovery drills whose
 postmortem drafts are committed — a clean restore, a poisoned backup that was skipped, and a rotted backup
-that was refused and escalated rather than restored. A fourth drill loses [the whole server](../projects/08-disaster-recovery-autopilot#losing-the-whole-server):
+that was refused and escalated rather than restored. A fourth drill loses [the whole server](../projects/08-disaster-recovery-autopilot/README.md#losing-the-whole-server):
 02's Ansible roles rebuild it and the data comes back from a snapshot, on containers in CI, and once by hand on AWS
 ([381 s](../projects/02-aws-terraform-platform/docs/dev-host-drill.md)).
 
